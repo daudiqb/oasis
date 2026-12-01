@@ -1,16 +1,13 @@
 import { useState } from 'react'
 import { createListing } from './api'
 
-const CATEGORIES = ['books', 'electronics', 'furniture', 'clothing', 'home', 'other']
-const CONDITIONS = ['new', 'like new', 'good', 'fair', 'worn']
-
 const initialForm = {
-  seller_id: '',
+  email: '',
   title: '',
   description: '',
   price: '',
-  category: '',
-  item_condition: '',
+  city: '',
+  state_code: '',
 }
 
 function CreateListingForm({ onCreated }) {
@@ -26,22 +23,27 @@ function CreateListingForm({ onCreated }) {
     e.preventDefault()
     setError(null)
 
+    const email = form.email.trim()
     const price = Number(form.price)
-    if (!form.seller_id || !form.title || form.price === '' || Number.isNaN(price) || price < 0) {
-      setError('Seller ID, title, and a non-negative price are required.')
+    if (!email || !form.title.trim() || form.price === '' || Number.isNaN(price) || price < 0) {
+      setError('Email, title, and a non-negative price are required.')
       return
     }
 
     setSubmitting(true)
     try {
-      const listing = await createListing({
-        seller_id: Number(form.seller_id),
-        title: form.title,
-        description: form.description || undefined,
-        price,
-        category: form.category || undefined,
-        item_condition: form.item_condition || undefined,
-      })
+      // A user's ID is their email, so the seller is whoever is posting.
+      const listing = await createListing(
+        {
+          title: form.title.trim(),
+          description: form.description,
+          price,
+          city: form.city.trim(),
+          state_code: form.state_code.trim().toUpperCase(),
+          seller_id: email,
+        },
+        email,
+      )
       setForm(initialForm)
       onCreated(listing)
     } catch (err) {
@@ -56,13 +58,12 @@ function CreateListingForm({ onCreated }) {
       <h2>List an item</h2>
 
       <label>
-        Your user ID
+        Your email
         <input
-          type="number"
-          min="1"
-          value={form.seller_id}
-          onChange={(e) => updateField('seller_id', e.target.value)}
-          placeholder="e.g. 1 (no login yet)"
+          type="email"
+          value={form.email}
+          onChange={(e) => updateField('email', e.target.value)}
+          placeholder="you@nyu.edu"
           required
         />
       </label>
@@ -100,30 +101,26 @@ function CreateListingForm({ onCreated }) {
         </label>
 
         <label>
-          Category
-          <select value={form.category} onChange={(e) => updateField('category', e.target.value)}>
-            <option value="">Select...</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          City
+          <input
+            type="text"
+            value={form.city}
+            onChange={(e) => updateField('city', e.target.value)}
+            placeholder="Brooklyn"
+            required
+          />
         </label>
 
         <label>
-          Condition
-          <select
-            value={form.item_condition}
-            onChange={(e) => updateField('item_condition', e.target.value)}
-          >
-            <option value="">Select...</option>
-            {CONDITIONS.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+          State
+          <input
+            type="text"
+            maxLength={2}
+            value={form.state_code}
+            onChange={(e) => updateField('state_code', e.target.value)}
+            placeholder="NY"
+            required
+          />
         </label>
       </div>
 
