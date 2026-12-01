@@ -40,3 +40,24 @@ export function createListing(data, userEmail) {
     .then(handleResponse)
     .then((body) => body[LISTING_KEY]);
 }
+
+// The Flask key really ends in a colon.
+const STATES_KEY = "States:";
+const CITIES_KEY = "Cities";
+
+// States come back keyed by code; turn them into a sorted list.
+export function getStates() {
+  return fetch(`${API_BASE}/states`)
+    .then(handleResponse)
+    .then((body) =>
+      Object.entries(body[STATES_KEY])
+        .map(([code, state]) => ({ code, name: state.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    );
+}
+
+export function getCities() {
+  return fetch(`${API_BASE}/cities`)
+    .then(handleResponse)
+    .then((body) => body[CITIES_KEY]);
+}
