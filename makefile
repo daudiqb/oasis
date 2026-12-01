@@ -23,6 +23,7 @@ all_tests: FORCE
 	cd purchase_requests; make tests
 	cd users; make tests
 	cd listings; make tests
+	cd common; make tests
 
 dev_env: FORCE
 	pip install -r $(REQ_DIR)/requirements-dev.txt
