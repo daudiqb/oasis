@@ -4,6 +4,7 @@ through data/db_connect.py.
 """
 import data.db_connect as dbc
 from data.db_connect import needs_db
+from common.geo import distance_miles
 
 CITIES_COLLECT = 'cities'
 
@@ -53,13 +54,42 @@ def check_valid_city(name: str, state_code: str,
         raise ValueError('City name must be a non-empty string.')
     if not isinstance(state_code, str) or len(state_code) != STATE_CODE_LEN:
         raise ValueError(f'State code must be {STATE_CODE_LEN} letters.')
+    check_valid_point(latitude, longitude)
+    return True
+
+
+def check_valid_point(latitude: float, longitude: float):
+    """
+    Raise ValueError if latitude or longitude is out of range.
+    """
     if not isinstance(latitude, (int, float)) \
             or not MIN_LATITUDE <= latitude <= MAX_LATITUDE:
         raise ValueError('Latitude must be between -90 and 90.')
     if not isinstance(longitude, (int, float)) \
             or not MIN_LONGITUDE <= longitude <= MAX_LONGITUDE:
         raise ValueError('Longitude must be between -180 and 180.')
-    return True
+
+
+def read_near(latitude: float, longitude: float, miles: float):
+    """
+    Return the cities within `miles` of a point, closest first.
+    Returns None if the database is down.
+    Raises ValueError for a bad point or a negative distance.
+    """
+    check_valid_point(latitude, longitude)
+    if not isinstance(miles, (int, float)) or miles < 0:
+        raise ValueError('Miles must be a number, 0 or more.')
+    cities = read()
+    if cities is None:
+        return None
+    nearby = []
+    for city in cities:
+        away = distance_miles(latitude, longitude,
+                              city[LATITUDE], city[LONGITUDE])
+        if away <= miles:
+            nearby.append((away, city))
+    nearby.sort(key=lambda pair: pair[0])
+    return [city for away, city in nearby]
 
 
 def create(name: str, state_code: str, latitude: float, longitude: float):

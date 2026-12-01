@@ -57,6 +57,10 @@ STATE_FIELDS_RESP = 'Fields'
 CITIES_EP = '/cities'
 CITIES_RESP = 'Cities'
 CITY_EP = f'{CITIES_EP}/<state_code>/<name>'
+CITIES_NEAR_EP = f'{CITIES_EP}/near'
+NEAR_LAT_ARG = 'lat'
+NEAR_LNG_ARG = 'lng'
+NEAR_MILES_ARG = 'miles'
 CITY_RESP = 'City'
 LISTINGS_EP = '/listings'
 LISTINGS_RESP = 'Listings'
@@ -253,6 +257,35 @@ CITY_UPDATE_FLDS = api.model('UpdateCity', {
     cqry.LATITUDE: fields.Float(description='New latitude'),
     cqry.LONGITUDE: fields.Float(description='New longitude'),
 })
+
+
+@cities_ns.route(CITIES_NEAR_EP)
+class CitiesNear(Resource):
+    """
+    Endpoint for finding the cities near a point.
+    """
+    @api.doc(params={
+        NEAR_LAT_ARG: 'Latitude of the point, -90 to 90',
+        NEAR_LNG_ARG: 'Longitude of the point, -180 to 180',
+        NEAR_MILES_ARG: 'How far to look, in miles',
+    })
+    @api.response(HTTPStatus.OK.value, 'Success')
+    @api.response(HTTPStatus.BAD_REQUEST.value, 'Missing or invalid values')
+    @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
+    def get(self):
+        """
+        Return the cities within some miles of a point, closest first.
+        """
+        try:
+            cities = cqry.read_near(
+                request.args.get(NEAR_LAT_ARG, type=float),
+                request.args.get(NEAR_LNG_ARG, type=float),
+                request.args.get(NEAR_MILES_ARG, type=float))
+        except ValueError as err:
+            raise wz.BadRequest(str(err))
+        if cities is None:
+            raise wz.ServiceUnavailable('Database may be down.')
+        return {CITIES_RESP: cities}
 
 
 @cities_ns.route(CITIES_EP)

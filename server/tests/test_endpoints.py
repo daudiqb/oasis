@@ -96,6 +96,32 @@ def test_get_cities_db_unavailable(mock_read):
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
+NEAR_QUERY = f'{ep.CITIES_NEAR_EP}?lat=40.7&lng=-74.0&miles=5'
+
+
+@patch('server.endpoints.cqry.read_near', return_value=[{'name': 'Hoboken'}],
+       autospec=True)
+def test_get_cities_near(mock_near):
+    resp = TEST_CLIENT.get(NEAR_QUERY)
+    assert resp.status_code == OK
+    assert resp.get_json() == {ep.CITIES_RESP: mock_near.return_value}
+    mock_near.assert_called_once_with(40.7, -74.0, 5.0)
+
+
+@patch('server.endpoints.cqry.read_near', side_effect=ValueError('bad'),
+       autospec=True)
+def test_get_cities_near_invalid(mock_near):
+    resp = TEST_CLIENT.get(ep.CITIES_NEAR_EP)
+    assert resp.status_code == BAD_REQUEST
+    mock_near.assert_called_once_with(None, None, None)
+
+
+@patch('server.endpoints.cqry.read_near', return_value=None, autospec=True)
+def test_get_cities_near_db_unavailable(mock_near):
+    resp = TEST_CLIENT.get(NEAR_QUERY)
+    assert resp.status_code == SERVICE_UNAVAILABLE
+
+
 CITY_HEADERS = {ep.USER_EMAIL_HEADER: 'ejc369@nyu.edu'}
 NEW_CITY = {'name': 'Hoboken', 'state_code': 'NJ',
             'latitude': 40.744, 'longitude': -74.0324}

@@ -61,6 +61,7 @@ Reads never need the header. **Purchase requests do not need it yet.**
 | PUT | /states/{state_code} | Partially update a state | Yes |
 | DELETE | /states/{state_code} | Delete a state with no cities | Yes |
 | GET | /cities | List all cities | No |
+| GET | /cities/near | Cities within some miles of a point | No |
 | POST | /cities | Create a city | Yes |
 | GET | /cities/{state_code}/{name} | Get one city | No |
 | PUT | /cities/{state_code}/{name} | Change a city's coordinates | Yes |
@@ -140,6 +141,15 @@ identified by its state code plus name, and its state must exist.
 ### `GET /cities`
 
 Returns `{"Cities": [city, ...]}`. Codes: 200, 503.
+
+### `GET /cities/near`
+
+Query: `lat`, `lng` and `miles`, all required, e.g.
+`/cities/near?lat=40.69&lng=-73.99&miles=5`. Returns
+`{"Cities": [city, ...]}` with the cities within `miles` of the point,
+closest first.
+
+Codes: 200; 400 missing or out-of-range values; 503 database down.
 
 ### `POST /cities`
 

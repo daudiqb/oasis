@@ -177,3 +177,43 @@ def test_update_missing_city():
 def test_update_db_down(mock_is_db_up):
     assert qry.update(TEST_CITY[qry.NAME], TEST_CITY[qry.STATE_CODE],
                       latitude=41.0) is None
+
+
+def test_read_near(temp_city):
+    nearby = qry.read_near(TEST_CITY[qry.LATITUDE],
+                           TEST_CITY[qry.LONGITUDE], 1)
+    assert temp_city in nearby
+
+
+def test_read_near_leaves_out_far_cities(temp_city):
+    far_away = qry.read_near(-TEST_CITY[qry.LATITUDE],
+                             -TEST_CITY[qry.LONGITUDE], 1)
+    assert temp_city not in far_away
+
+
+NEAR = {qry.NAME: 'Near', qry.STATE_CODE: 'NY',
+        qry.LATITUDE: 40.01, qry.LONGITUDE: -74.0}
+FAR = {qry.NAME: 'Far', qry.STATE_CODE: 'NY',
+       qry.LATITUDE: 40.1, qry.LONGITUDE: -74.0}
+
+
+@patch('cities.query.read', return_value=[FAR, NEAR], autospec=True)
+def test_read_near_closest_first(mock_read):
+    assert qry.read_near(40.0, -74.0, 100) == [NEAR, FAR]
+
+
+@pytest.mark.parametrize('latitude, longitude, miles', [
+    (qry.MAX_LATITUDE + 1, 0, 1),
+    (0, qry.MAX_LONGITUDE + 1, 1),
+    (0, 0, -1),
+    (None, 0, 1),
+    (0, 0, None),
+])
+def test_read_near_invalid(latitude, longitude, miles):
+    with pytest.raises(ValueError):
+        qry.read_near(latitude, longitude, miles)
+
+
+@patch('data.db_connect.is_db_up', return_value=False, autospec=True)
+def test_read_near_db_down(mock_is_db_up):
+    assert qry.read_near(40.0, -74.0, 1) is None
