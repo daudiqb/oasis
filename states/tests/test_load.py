@@ -17,6 +17,7 @@ def test_load_all_50_states():
     assert next(state for state in states if state['state_code'] == 'NY') == {
         'state_code': 'NY', 'name': 'New York', 'population': 0,
         'capital': '', 'area_sq_miles': 0.0,
+        'latitude': 43.299428, 'longitude': -74.217933,
     }
 
 
@@ -32,6 +33,7 @@ def test_custom_csv(tmp_path):
     assert load_states(source) == [{
         'state_code': 'NY', 'name': 'New York', 'population': 0,
         'capital': '', 'area_sq_miles': 0.0,
+        'latitude': None, 'longitude': None,
     }]
 
 
@@ -50,6 +52,19 @@ def test_invalid_csv(tmp_path, contents):
 def test_missing_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_states(tmp_path / 'missing.csv')
+
+
+@pytest.mark.parametrize('coords, field', [
+    ('91,0', 'latitude'), ('0,-181', 'longitude'),
+    ('NaN,0', 'latitude'), ('0,inf', 'longitude'),
+    ('north,0', 'latitude'),
+])
+def test_invalid_csv_coordinates(tmp_path, coords, field):
+    source = tmp_path / 'states.csv'
+    source.write_text('Abbrev,State,Latitude,Longitude\n'
+                      f'NY,New York,{coords}\n')
+    with pytest.raises(ValueError, match=f'Invalid {field} for state NY'):
+        load_states(source)
 
 
 def test_main_defaults_to_bundled_csv(capsys):

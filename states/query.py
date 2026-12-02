@@ -6,6 +6,7 @@ from math import isfinite
 from data.db_connect import needs_db
 import cities.query as cqry
 import data.db_connect as dbc
+from states.fields import LATITUDE, LONGITUDE, validate_coordinate
 
 
 STATE_CODE_LEN = 2
@@ -16,6 +17,8 @@ TEST_STATE = {
     "capital": "Test Capital",
     "area_sq_miles": 50000,
     "name": 'Test State',
+    LATITUDE: 40.0,
+    LONGITUDE: -75.0,
 }
 
 COLLECT = 'states'
@@ -71,7 +74,8 @@ def exists(state_code: str):
 
 
 def check_valid_state(state_code: str, name: str, population: int = 0,
-                      capital: str = '', area_sq_miles: float = 0.0):
+                      capital: str = '', area_sq_miles: float = 0.0,
+                      latitude: float = None, longitude: float = None):
     """Validate required code/name and optional state details."""
     if not isinstance(state_code, str) or len(state_code) != STATE_CODE_LEN:
         raise ValueError(f"State code must be {STATE_CODE_LEN}-letter string.")
@@ -80,6 +84,8 @@ def check_valid_state(state_code: str, name: str, population: int = 0,
     if (not isinstance(population, int) or isinstance(population, bool)
             or population < 0):
         raise ValueError("Population must be a non-negative integer.")
+    validate_coordinate(LATITUDE, latitude)
+    validate_coordinate(LONGITUDE, longitude)
     if exists(state_code):
         raise ValueError(f"State code {state_code} already exists.")
     return True
@@ -87,18 +93,22 @@ def check_valid_state(state_code: str, name: str, population: int = 0,
 
 @needs_db
 def create(state_code: str, name: str, population: int = 0,
-           capital: str = '', area_sq_miles: float = 0.0):
+           capital: str = '', area_sq_miles: float = 0.0,
+           latitude: float = None, longitude: float = None):
     """
     Create a state; omitted population/capital/area default to 0/empty/0.0.
     """
     # check_valid_state raises ValueError if the state is invalid, so we don't
     # need to check the return value
-    check_valid_state(state_code, name, population, capital, area_sq_miles)
+    check_valid_state(state_code, name, population, capital, area_sq_miles,
+                      latitude, longitude)
     state = {
         "population": population,
         "capital": capital,
         "area_sq_miles": area_sq_miles,
         "name": name,
+        LATITUDE: latitude,
+        LONGITUDE: longitude,
     }
     if dbc.create(COLLECT, {STATE_CODE: state_code, **state}) is None:
         return None
@@ -116,10 +126,11 @@ def update(state_code: str, **changes):
     """
     if not isinstance(state_code, str) or len(state_code) != STATE_CODE_LEN:
         raise ValueError(f"State code must be {STATE_CODE_LEN}-letter string.")
-    allowed = {'name', 'population', 'capital', 'area_sq_miles'}
+    allowed = {'name', 'population', 'capital', 'area_sq_miles',
+               LATITUDE, LONGITUDE}
     if changes.keys() - allowed:
-        raise ValueError('Only name, population, capital, and area_sq_miles '
-                         'can be updated; state code cannot be changed.')
+        raise ValueError('Only name, population, capital, area_sq_miles, '
+                         'latitude, and longitude can be updated.')
     current = read_one(state_code)
     if current is None:
         raise ValueError(f'State {state_code} not found.')
@@ -136,6 +147,8 @@ def update(state_code: str, **changes):
     if (not isinstance(area, (int, float)) or isinstance(area, bool)
             or area < 0 or not isfinite(area)):
         raise ValueError('Area must be a finite non-negative number.')
+    validate_coordinate(LATITUDE, updated.get(LATITUDE))
+    validate_coordinate(LONGITUDE, updated.get(LONGITUDE))
     if changes:
         if dbc.update(COLLECT, {STATE_CODE: state_code}, changes) is None:
             return None

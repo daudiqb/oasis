@@ -90,7 +90,9 @@ Codes: 200.
 ## States
 
 A state has `state_code`, `name`, `population` (default 0), `capital` (default
-empty) and `area_sq_miles` (default 0.0).
+empty), `area_sq_miles` (default 0.0), and coordinates in decimal degrees.
+Latitude ranges from −90 to 90 and longitude from −180 to 180, inclusive.
+New records use `null` for omitted coordinates. Older records may omit them.
 
 ### `GET /states`
 
@@ -99,7 +101,8 @@ Returns `{"States:": [state, ...]}`. Codes: 200, 503.
 ### `POST /states`
 
 Needs `X-User-Email`. Body: `state_code` (2 letters) and `name` are required;
-`population` (non-negative integer), `capital`, `area_sq_miles` are optional.
+`population` (non-negative integer), `capital`, `area_sq_miles`, `latitude`,
+and `longitude` are optional.
 Returns 201 with `Message` and `State`.
 
 Codes: 201 created; 400 bad body, invalid value or the code already exists;
@@ -118,7 +121,8 @@ Returns `{"State": state}`. Codes: 200; 404 no such state; 503 database down.
 ### `PUT /states/{state_code}`
 
 Needs `X-User-Email`. A partial update: send any of `name`, `population`,
-`capital`, `area_sq_miles`. Omitted fields stay as they are, and `{}` changes
+`capital`, `area_sq_miles`, `latitude`, or `longitude`. Send `null` to clear
+a coordinate. Omitted fields stay as they are, and `{}` changes
 nothing. A `state_code` in the body is rejected. Returns 200 with `Message` and
 the updated `State`.
 

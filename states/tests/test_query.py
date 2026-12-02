@@ -127,7 +127,8 @@ def test_create_optional_fields(optional, expected, state_store):
     with patch.dict(state_store, {}, clear=True):
         with patch('data.db_connect.is_db_up', return_value=True):
             state = qry.create('TS', 'Test State', **optional)
-            assert state == {'name': 'Test State', **expected}
+            assert state == {'name': 'Test State', 'latitude': None,
+                             'longitude': None, **expected}
             assert qry.read_one('TS') == state
 
 
@@ -136,6 +137,31 @@ def test_create_invalid_name(state_store):
         with pytest.raises(ValueError, match='State name must be'):
             qry.create('TS', '')
         assert 'TS' not in state_store
+
+
+@pytest.mark.parametrize('field, limit', [('latitude', 90),
+                                          ('longitude', 180)])
+def test_coordinate_boundaries_and_partial_update(field, limit):
+    created = qry.create(**{**TEST_ST, field: -limit})
+    assert created[field] == -limit
+    assert qry.update('TS', **{field: limit}) == {**created, field: limit}
+    assert qry.read_one('TS') == {**created, field: limit}
+    assert qry.update('TS', **{field: None}) == {**created, field: None}
+
+
+@pytest.mark.parametrize('field, value', [
+    ('latitude', -91), ('latitude', 91), ('longitude', -181),
+    ('longitude', 181), ('latitude', True), ('longitude', '40'),
+    ('latitude', float('nan')), ('longitude', float('inf')),
+])
+def test_invalid_coordinates_do_not_write(state_store, field, value):
+    original = state_store['AL'].copy()
+    with pytest.raises(ValueError, match=field.capitalize()):
+        qry.create('TS', 'Test State', **{field: value})
+    with pytest.raises(ValueError, match=field.capitalize()):
+        qry.update('AL', name='Changed', **{field: value})
+    assert 'TS' not in state_store
+    assert state_store['AL'] == original
 
 
 def test_query():

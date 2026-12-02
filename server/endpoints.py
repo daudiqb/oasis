@@ -71,6 +71,12 @@ LISTING_STATE_ARG = 'state'
 LISTING_SEARCH_ARG = 'search'
 MESSAGE = 'Message'
 
+STATE_COORDINATE_FLDS = {
+    field: fields.Float(
+        min=-limit, max=limit, description=sflds.FIELDS[field]['description'])
+    for field, limit in sflds.COORDINATE_LIMITS.items()
+}
+
 STATE_CREATE_FLDS = api.model('CreateState', {
     'state_code': fields.String(
         required=True, description='Two-letter state code, e.g. NY'),
@@ -78,6 +84,7 @@ STATE_CREATE_FLDS = api.model('CreateState', {
     'population': fields.Integer(description='Population (default 0)'),
     'capital': fields.String(description='Capital city (default empty)'),
     'area_sq_miles': fields.Float(description='Area in square miles'),
+    **STATE_COORDINATE_FLDS,
 })
 
 
@@ -86,6 +93,7 @@ STATE_UPDATE_FLDS = api.model('UpdateState', {
     'population': fields.Integer(description='New population'),
     'capital': fields.String(description='New capital city'),
     'area_sq_miles': fields.Float(description='New area in square miles'),
+    **STATE_COORDINATE_FLDS,
 })
 
 
@@ -152,7 +160,9 @@ class States(Resource):
                 data.get('state_code'), data.get('name'),
                 population=data.get('population', 0),
                 capital=data.get('capital', ''),
-                area_sq_miles=data.get('area_sq_miles', 0.0))
+                area_sq_miles=data.get('area_sq_miles', 0.0),
+                latitude=data.get(sflds.LATITUDE),
+                longitude=data.get(sflds.LONGITUDE))
         except ValueError as err:
             raise wz.BadRequest(str(err))
         if state is None:

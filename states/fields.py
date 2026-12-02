@@ -6,6 +6,9 @@ NAME = 'name'
 POPULATION = 'population'
 CAPITAL = 'capital'
 AREA_SQ_MILES = 'area_sq_miles'
+LATITUDE = 'latitude'
+LONGITUDE = 'longitude'
+COORDINATE_LIMITS = {LATITUDE: 90, LONGITUDE: 180}
 
 DISP_NAME = 'disp_name'
 TYPE = 'type'
@@ -34,6 +37,24 @@ FIELDS = {
         DEFAULT: 0.0, 'description': 'State area in square miles.',
     },
 }
+
+for field, limit in COORDINATE_LIMITS.items():
+    FIELDS[field] = {
+        DISP_NAME: field.capitalize(), TYPE: 'number', REQUIRED: False,
+        DEFAULT: None,
+        'description': f'Decimal degrees from {-limit} to {limit}, '
+                       'or null when unknown.',
+    }
+
+
+def validate_coordinate(field: str, value):
+    """Validate an optional coordinate in decimal degrees."""
+    limit = COORDINATE_LIMITS[field]
+    if value is not None and (
+            isinstance(value, bool) or not isinstance(value, (int, float))
+            or not -limit <= value <= limit):
+        raise ValueError(f'{field.capitalize()} must be a number '
+                         f'between {-limit} and {limit}.')
 
 
 def get_flds() -> dict:

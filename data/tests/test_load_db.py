@@ -24,6 +24,9 @@ def test_load_bundled_files_twice():
         stored['states'][0]['name'] = 'Existing name'
         assert ld.load_database() == {'states': 0, 'cities': 0}
     assert stored['states'][0]['name'] == 'Existing name'
+    new_york = find('states', {'state_code': 'NY'})
+    assert new_york['latitude'] == 43.299428
+    assert new_york['longitude'] == -74.217933
     assert {city['state_code'] for city in stored['cities']} == {'NY', 'NJ'}
 
 

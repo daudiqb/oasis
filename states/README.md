@@ -6,8 +6,9 @@ project.
 
 `update(state_code, **changes)` partially updates an existing state. For example,
 `update('AL', population=5000000)` changes only its population. Supported fields
-are `name`, `population`, `capital`, and `area_sq_miles`; the state code identifies
-the record and cannot be changed. Empty updates return the existing record.
+are `name`, `population`, `capital`, `area_sq_miles`, `latitude`, and
+`longitude`. The state code identifies the record and cannot be changed.
+Empty updates return the existing record.
 Invalid fields or missing states raise `ValueError`, and a database outage returns
 `None`. Validation occurs before saving so rejected changes leave the state intact.
 
@@ -20,10 +21,11 @@ invalid codes or remaining cities, 404 for missing states, and 503 for outages.
 
 `load_states()` in `states/load.py` reads the bundled `raw_data/states.csv`
 using a path relative to the module, so it works from any working directory.
-It returns 50 records with `state_code` and `name`, plus default population,
-capital, and area values. DC and Puerto Rico are excluded because they are not
-states. Missing columns, invalid records, and duplicate codes raise errors.
-An optional file path supports other CSV files with the same columns.
+It returns 50 records with state codes, names, and coordinates, plus default
+population, capital, and area values. The loader excludes DC and Puerto Rico.
+Missing required columns, invalid records, and duplicate codes raise errors.
+Custom CSVs require `Abbrev` and `State`. Missing or blank `Latitude` and
+`Longitude` values are imported as `None`.
 
 State queries persist through `data.db_connect` in MongoDB. `read()`,
 `read_one()`, and `exists()` share a lazy, per-process RAM cache. Successful

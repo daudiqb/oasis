@@ -649,7 +649,7 @@ def test_post_state(state_store):
         assert resp.status_code == CREATED
         assert resp.get_json()[ep.STATE_RESP] == {
             'name': 'Test', 'population': 0, 'capital': '',
-            'area_sq_miles': 0.0}
+            'area_sq_miles': 0.0, 'latitude': None, 'longitude': None}
         allow.assert_called_once_with('states', 'create', 'ejc369@nyu.edu')
         assert TEST_CLIENT.get(f'{ep.STATES_EP}/TS').status_code == OK
 
@@ -720,7 +720,8 @@ def test_put_state_uses_update(mock_allow, mock_exists, mock_update):
 def test_put_state_partial_and_empty(state_store):
     original = state_store['AL'].copy()
     with patch.dict(state_store, {'AL': original}, clear=True):
-        updates = ({'population': 0}, {},
+        updates = ({'population': 0}, {}, {'latitude': 32.0},
+                   {'longitude': -86.0},
                    {'capital': '', 'area_sq_miles': 12.5, 'name': 'Updated'})
         for changes in updates:
             expected = {**state_store['AL'], **changes}
@@ -736,7 +737,8 @@ def test_put_state_invalid_body(state_store):
     original = state_store['AL'].copy()
     for body in (None, [], 'state', {'state_code': 'NY'},
                  {'state_code': 'AL'}, {'unknown': 1}, {'name': ''},
-                 {'name': 'Updated', 'population': -1}):
+                 {'name': 'Updated', 'population': -1},
+                 {'latitude': True}, {'longitude': 181}):
         resp = TEST_CLIENT.put(f'{ep.STATES_EP}/AL', headers=STATE_HEADERS,
                                json=body)
         assert resp.status_code == BAD_REQUEST
