@@ -942,7 +942,60 @@ def test_get_state_fields_without_database():
     connect.assert_not_called()
 
 
-def test_state_fields_route_is_documented():
+@pytest.fixture
+def state_swagger():
     resp = TEST_CLIENT.get('/swagger.json')
     assert resp.status_code == OK
-    assert 'get' in resp.get_json()['paths'][ep.STATE_FIELDS_EP]
+    return resp.get_json()
+
+
+@pytest.mark.parametrize('path, method, success, model, errors', [
+    ('/states', 'get', 200, 'StateListResponse', {503}),
+    ('/states', 'post', 201, 'StateMessageResponse', {400, 401, 403, 503}),
+    ('/states/fields', 'get', 200, 'StateFieldsResponse', set()),
+    ('/states/{state_code}', 'get', 200, 'StateResponse', {404, 503}),
+    ('/states/{state_code}', 'put', 200, 'StateMessageResponse',
+     {400, 401, 403, 404, 503}),
+    ('/states/{state_code}', 'delete', 200, 'StateDeleteResponse',
+     {400, 401, 403, 404, 503}),
+])
+def test_state_swagger_responses(state_swagger, path, method, success, model,
+                                 errors):
+    operation = state_swagger['paths'][path][method]
+    assert operation['summary']
+    responses = operation['responses']
+    assert set(responses) == {str(code) for code in errors | {success}}
+    assert responses[str(success)]['schema'] == {
+        '$ref': f'#/definitions/{model}',
+    }
+    for code in errors:
+        assert responses[str(code)]['schema'] == {
+            '$ref': '#/definitions/StateErrorResponse',
+        }
+
+
+def test_state_swagger_payload_shapes(state_swagger):
+    definitions = state_swagger['definitions']
+    state_ref = {'$ref': '#/definitions/State'}
+    state_map = definitions['StateListResponse']['properties'][ep.STATES_RESP]
+    assert state_map['type'] == 'object'
+    assert state_map['additionalProperties'] == state_ref
+    single = definitions['StateResponse']['properties']
+    assert set(single) == {ep.STATE_RESP}
+    assert single[ep.STATE_RESP]['allOf'] == [state_ref]
+    assert set(definitions['StateMessageResponse']['properties']) == {
+        ep.STATE_RESP, ep.MESSAGE,
+    }
+    assert set(definitions['StateDeleteResponse']['properties']) == {
+        ep.MESSAGE,
+    }
+    fields = definitions['StateFieldDictionary']['properties']
+    assert set(fields) == set(ep.sflds.get_fld_names())
+    payload = definitions['State']['properties']
+    assert set(payload) == set(ep.sflds.get_fld_names()) - {'state_code'}
+    for model in ('State', 'CreateState', 'UpdateState'):
+        properties = definitions[model]['properties']
+        for field, limit in ep.sflds.COORDINATE_LIMITS.items():
+            assert properties[field]['minimum'] == -limit
+            assert properties[field]['maximum'] == limit
+            assert properties[field]['x-nullable'] is True

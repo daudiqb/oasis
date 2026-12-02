@@ -71,8 +71,16 @@ LISTING_STATE_ARG = 'state'
 LISTING_SEARCH_ARG = 'search'
 MESSAGE = 'Message'
 
+
+class StateCoordinate(fields.Float):
+    """Document optional coordinates that accept an explicit JSON null."""
+
+    def schema(self):
+        return {**super().schema(), 'x-nullable': True}
+
+
 STATE_COORDINATE_FLDS = {
-    field: fields.Float(
+    field: StateCoordinate(
         min=-limit, max=limit, description=sflds.FIELDS[field]['description'])
     for field, limit in sflds.COORDINATE_LIMITS.items()
 }
@@ -94,6 +102,67 @@ STATE_UPDATE_FLDS = api.model('UpdateState', {
     'capital': fields.String(description='New capital city'),
     'area_sq_miles': fields.Float(description='New area in square miles'),
     **STATE_COORDINATE_FLDS,
+})
+
+STATE_PAYLOAD = api.model('State', {
+    'name': fields.String(required=True, description='State name'),
+    'population': fields.Integer(description='Population'),
+    'capital': fields.String(description='Capital city'),
+    'area_sq_miles': fields.Float(description='Area in square miles'),
+    **STATE_COORDINATE_FLDS,
+})
+
+STATE_LIST_RESPONSE = api.schema_model('StateListResponse', {
+    'type': 'object',
+    'required': [STATES_RESP],
+    'properties': {
+        STATES_RESP: {
+            'type': 'object',
+            'description': 'State details keyed by two-letter state code',
+            'additionalProperties': {'$ref': '#/definitions/State'},
+        },
+    },
+})
+STATE_RESPONSE = api.model('StateResponse', {
+    STATE_RESP: fields.Nested(
+        STATE_PAYLOAD, required=True, description='State details'),
+})
+STATE_MESSAGE_RESPONSE = api.model('StateMessageResponse', {
+    MESSAGE: fields.String(required=True, description='Write confirmation'),
+    STATE_RESP: fields.Nested(
+        STATE_PAYLOAD, required=True, description='Saved state details'),
+})
+STATE_DELETE_RESPONSE = api.model('StateDeleteResponse', {
+    MESSAGE: fields.String(required=True, description='Deletion confirmation'),
+})
+STATE_ERROR_RESPONSE = api.model('StateErrorResponse', {
+    'message': fields.String(required=True, description='Error message'),
+})
+STATE_FIELD_METADATA = api.schema_model('StateFieldMetadata', {
+    'type': 'object',
+    'required': [sflds.DISP_NAME, sflds.TYPE, sflds.REQUIRED, 'description'],
+    'properties': {
+        sflds.DISP_NAME: {'type': 'string', 'description': 'Display label'},
+        sflds.TYPE: {
+            'type': 'string',
+            'description': 'JSON type for a non-null value',
+            'enum': ['string', 'integer', 'number'],
+        },
+        sflds.REQUIRED: {
+            'type': 'boolean', 'description': 'Required on create',
+        },
+        sflds.DEFAULT: {'description': 'Default value for an optional field'},
+        'description': {'type': 'string', 'description': 'Field description'},
+    },
+})
+STATE_FIELD_DICTIONARY = api.model('StateFieldDictionary', {
+    field: fields.Nested(STATE_FIELD_METADATA, required=True,
+                         description=f'Metadata for {field}')
+    for field in sflds.get_fld_names()
+})
+STATE_FIELDS_RESPONSE = api.model('StateFieldsResponse', {
+    STATE_FIELDS_RESP: fields.Nested(
+        STATE_FIELD_DICTIONARY, required=True, description='State field map'),
 })
 
 
@@ -126,15 +195,12 @@ class Endpoints(Resource):
 
 @states_ns.route(STATES_EP)
 class States(Resource):
-    """
-    The get method will return a list of all states in the database.
-    """
-    @api.response(HTTPStatus.OK.value, 'Success')
-    @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
+    """List and create states."""
+
+    @api.response(200, 'States by code', STATE_LIST_RESPONSE)
+    @api.response(503, 'Database unavailable', STATE_ERROR_RESPONSE)
     def get(self):
-        """
-        Return a list of all states in the database.
-        """
+        """Return state details keyed by two-letter state code."""
         states = sqry.read()
         if states is None:
             raise wz.ServiceUnavailable('Database may be down.')
@@ -144,14 +210,15 @@ class States(Resource):
         'in': 'header', 'required': True, 'description': 'Acting user email',
     }})
     @api.expect(STATE_CREATE_FLDS)
-    @api.response(HTTPStatus.CREATED.value, 'Created')
-    @api.response(HTTPStatus.BAD_REQUEST.value, 'Bad Request')
-    @api.response(HTTPStatus.UNAUTHORIZED.value, 'Missing user email')
-    @api.response(HTTPStatus.FORBIDDEN.value, 'Permission denied')
-    @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
+    @api.response(201, 'State created', STATE_MESSAGE_RESPONSE)
+    @api.response(400, 'Invalid payload or duplicate code',
+                  STATE_ERROR_RESPONSE)
+    @api.response(401, 'Missing user email', STATE_ERROR_RESPONSE)
+    @api.response(403, 'Permission denied', STATE_ERROR_RESPONSE)
+    @api.response(503, 'Database unavailable', STATE_ERROR_RESPONSE)
     @needs_permission(sec.STATES, sec.CREATE)
     def post(self):
-        """Create a state when the header identifies a permitted user."""
+        """Create a state with a code, name, and optional details."""
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
             raise wz.BadRequest('Request body must be a JSON object.')
@@ -175,7 +242,7 @@ class States(Resource):
 class StateFields(Resource):
     """Describe the public fields of a state record."""
 
-    @api.response(HTTPStatus.OK.value, 'Success')
+    @api.response(200, 'State field metadata', STATE_FIELDS_RESPONSE)
     def get(self):
         """Return state field metadata without requiring a database."""
         return {STATE_FIELDS_RESP: sflds.get_flds()}
@@ -185,11 +252,11 @@ class StateFields(Resource):
 class State(Resource):
     """Read, update, or delete a single state by its code."""
 
-    @api.response(HTTPStatus.OK.value, 'Success')
-    @api.response(HTTPStatus.NOT_FOUND.value, 'Not Found')
-    @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
+    @api.response(200, 'State details', STATE_RESPONSE)
+    @api.response(404, 'State not found', STATE_ERROR_RESPONSE)
+    @api.response(503, 'Database unavailable', STATE_ERROR_RESPONSE)
     def get(self, state_code):
-        """Return one state, 404 if missing, or 503 if the DB is down."""
+        """Return the details for the requested state code."""
         state_exists = sqry.exists(state_code)
         if state_exists is None:
             raise wz.ServiceUnavailable('Database may be down.')
@@ -204,12 +271,12 @@ class State(Resource):
         'in': 'header', 'required': True, 'description': 'Acting user email',
     }})
     @api.expect(STATE_UPDATE_FLDS)
-    @api.response(HTTPStatus.OK.value, 'Updated')
-    @api.response(HTTPStatus.BAD_REQUEST.value, 'Bad Request')
-    @api.response(HTTPStatus.UNAUTHORIZED.value, 'Missing user email')
-    @api.response(HTTPStatus.FORBIDDEN.value, 'Permission denied')
-    @api.response(HTTPStatus.NOT_FOUND.value, 'Not Found')
-    @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
+    @api.response(200, 'State updated', STATE_MESSAGE_RESPONSE)
+    @api.response(400, 'Invalid update payload', STATE_ERROR_RESPONSE)
+    @api.response(401, 'Missing user email', STATE_ERROR_RESPONSE)
+    @api.response(403, 'Permission denied', STATE_ERROR_RESPONSE)
+    @api.response(404, 'State not found', STATE_ERROR_RESPONSE)
+    @api.response(503, 'Database unavailable', STATE_ERROR_RESPONSE)
     @needs_permission(sec.STATES, sec.UPDATE)
     def put(self, state_code):
         """Partially update a state, preserving its code and omitted fields."""
@@ -234,12 +301,13 @@ class State(Resource):
     @api.doc(params={USER_EMAIL_HEADER: {
         'in': 'header', 'required': True, 'description': 'Acting user email',
     }})
-    @api.response(HTTPStatus.OK.value, 'Deleted')
-    @api.response(HTTPStatus.BAD_REQUEST.value, 'Invalid code or has cities')
-    @api.response(HTTPStatus.UNAUTHORIZED.value, 'Missing user email')
-    @api.response(HTTPStatus.FORBIDDEN.value, 'Permission denied')
-    @api.response(HTTPStatus.NOT_FOUND.value, 'Not Found')
-    @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
+    @api.response(200, 'State deleted', STATE_DELETE_RESPONSE)
+    @api.response(400, 'Invalid code or state has cities',
+                  STATE_ERROR_RESPONSE)
+    @api.response(401, 'Missing user email', STATE_ERROR_RESPONSE)
+    @api.response(403, 'Permission denied', STATE_ERROR_RESPONSE)
+    @api.response(404, 'State not found', STATE_ERROR_RESPONSE)
+    @api.response(503, 'Database unavailable', STATE_ERROR_RESPONSE)
     @needs_permission(sec.STATES, sec.DELETE)
     def delete(self, state_code):
         """Delete a state when permitted and no cities reference it."""

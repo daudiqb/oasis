@@ -89,14 +89,16 @@ Codes: 200.
 
 ## States
 
-A state has `state_code`, `name`, `population` (default 0), `capital` (default
-empty), `area_sq_miles` (default 0.0), and coordinates in decimal degrees.
+A state is identified by its `state_code`. State details contain `name`,
+`population` (default 0), `capital` (default empty), `area_sq_miles`
+(default 0.0), and coordinates in decimal degrees.
 Latitude ranges from −90 to 90 and longitude from −180 to 180, inclusive.
 New records use `null` for omitted coordinates. Older records may omit them.
 
 ### `GET /states`
 
-Returns `{"States:": [state, ...]}`. Codes: 200, 503.
+Returns a map of state details keyed by state code, for example
+`{"States:": {"NY": {"name": "New York"}}}`. Codes: 200, 503.
 
 ### `POST /states`
 
