@@ -60,7 +60,7 @@ Reads never need the header. **Purchase requests do not need it yet.**
 | GET | /states/{state_code} | Get one state | No |
 | PUT | /states/{state_code} | Partially update a state | Yes |
 | DELETE | /states/{state_code} | Delete a state with no cities | Yes |
-| GET | /cities | List all cities | No |
+| GET | /cities | List cities, optionally only one state's | No |
 | GET | /cities/near | Cities within some miles of a point | No |
 | POST | /cities | Create a city | Yes |
 | GET | /cities/{state_code}/{name} | Get one city | No |
@@ -146,7 +146,8 @@ identified by its state code plus name, and its state must exist.
 
 ### `GET /cities`
 
-Returns `{"Cities": [city, ...]}`. Codes: 200, 503.
+Returns `{"Cities": [city, ...]}`. Optional query filter: `state` (only
+cities with that state code), e.g. `/cities?state=NY`. Codes: 200, 503.
 
 ### `GET /cities/near`
 

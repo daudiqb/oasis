@@ -23,6 +23,18 @@ def test_read(temp_city):
     assert temp_city in cities
 
 
+def test_read_by_state(temp_city):
+    cities = qry.read(TEST_CITY[qry.STATE_CODE])
+    assert temp_city in cities
+    for city in cities:
+        assert city[qry.STATE_CODE] == TEST_CITY[qry.STATE_CODE]
+
+
+def test_read_by_other_state(temp_city):
+    other_state = 'X' * qry.STATE_CODE_LEN
+    assert temp_city not in qry.read(other_state)
+
+
 @patch('data.db_connect.is_db_up', return_value=False, autospec=True)
 def test_read_db_down(mock_is_db_up):
     assert qry.read() is None

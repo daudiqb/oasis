@@ -68,5 +68,5 @@ def state_store():
             patch.object(dbc, 'create', side_effect=create), \
             patch.object(dbc, 'update', side_effect=update), \
             patch.object(dbc, 'delete', side_effect=delete), \
-            patch('states.query.cqry.read', new=lambda: []):
+            patch('states.query.cqry.read', new=lambda state_code=None: []):
         yield records

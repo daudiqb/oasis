@@ -36,12 +36,15 @@ def city_filter(name: str, state_code: str) -> dict:
 
 
 @needs_db
-def read():
+def read(state_code: str = None):
     """
-    Return a list of all cities.
+    Return a list of all cities, or only the cities in state_code.
     Returns None if the database is down.
     """
-    return dbc.read(CITIES_COLLECT)
+    cities = dbc.read(CITIES_COLLECT)
+    if state_code and cities is not None:
+        cities = [city for city in cities if city[STATE_CODE] == state_code]
+    return cities
 
 
 def check_valid_city(name: str, state_code: str,

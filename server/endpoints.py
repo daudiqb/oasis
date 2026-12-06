@@ -58,6 +58,7 @@ CITIES_EP = '/cities'
 CITIES_RESP = 'Cities'
 CITY_EP = f'{CITIES_EP}/<state_code>/<name>'
 CITIES_NEAR_EP = f'{CITIES_EP}/near'
+CITY_STATE_ARG = 'state'
 NEAR_LAT_ARG = 'lat'
 NEAR_LNG_ARG = 'lng'
 NEAR_MILES_ARG = 'miles'
@@ -371,13 +372,14 @@ class Cities(Resource):
     """
     Endpoint for reading all cities and creating a city.
     """
+    @api.doc(params={CITY_STATE_ARG: 'Only cities in this state code'})
     @api.response(HTTPStatus.OK.value, 'Success')
     @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
     def get(self):
         """
-        Return all cities in the database.
+        Return all cities, or only the cities in one state.
         """
-        cities = cqry.read()
+        cities = cqry.read(state_code=request.args.get(CITY_STATE_ARG))
         if cities is None:
             raise wz.ServiceUnavailable('Database may be down.')
         return {CITIES_RESP: cities}

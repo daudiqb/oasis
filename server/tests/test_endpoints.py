@@ -87,7 +87,16 @@ def test_get_cities(mock_read):
     resp = TEST_CLIENT.get(ep.CITIES_EP)
     assert resp.status_code == OK
     assert resp.get_json() == {ep.CITIES_RESP: mock_read.return_value}
-    mock_read.assert_called_once()
+    mock_read.assert_called_once_with(state_code=None)
+
+
+@patch('server.endpoints.cqry.read',
+       return_value=[{'name': 'Brooklyn', 'state_code': 'NY'}],
+       autospec=True)
+def test_get_cities_by_state(mock_read):
+    resp = TEST_CLIENT.get(f'{ep.CITIES_EP}?{ep.CITY_STATE_ARG}=NY')
+    assert resp.status_code == OK
+    mock_read.assert_called_once_with(state_code='NY')
 
 
 @patch('server.endpoints.cqry.read', return_value=None, autospec=True)
