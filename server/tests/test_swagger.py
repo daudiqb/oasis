@@ -101,19 +101,28 @@ def test_operations_with_a_body_document_400(spec):
 def test_permission_operations_document_the_header(spec):
     for path, method, op, item in operations(spec):
         needs_header = ep.USER_EMAIL_HEADER in param_names(op, item)
-        has_auth_codes = {'401', '403'} <= set(op['responses'])
-        assert needs_header == has_auth_codes, f'{method.upper()} {path}'
+        codes = set(op['responses'])
+        assert needs_header == ('401' in codes), f'{method.upper()} {path}'
+        # A list endpoint only shows the caller's own records, so it has no
+        # 403; every other operation that needs the header can refuse (403).
+        is_list = method == 'get' and '{' not in path
+        if needs_header and not is_list:
+            assert '403' in codes, f'{method.upper()} {path}'
 
 
 def test_write_operations_are_not_silently_open(spec):
-    """
-    States, cities and listings are protected, so all their writes need the
-    header. Purchase requests are listed so that the gap is visible here and
-    this test must be updated when that feature is secured.
-    """
+    """Every write needs the X-User-Email header."""
     for path, method, op, item in operations(spec):
-        if method in WRITE_METHODS and not path.startswith(
-                '/purchase-requests'):
+        if method in WRITE_METHODS:
+            assert ep.USER_EMAIL_HEADER in param_names(op, item), \
+                f'{method.upper()} {path}'
+
+
+def test_purchase_requests_are_private(spec):
+    """Everything about a purchase request needs the header except fields."""
+    for path, method, op, item in operations(spec):
+        if path.startswith('/purchase-requests') \
+                and path != ep.PURCHASE_REQUEST_FIELDS_EP:
             assert ep.USER_EMAIL_HEADER in param_names(op, item), \
                 f'{method.upper()} {path}'
 

@@ -185,11 +185,15 @@ def test_post_city_db_unavailable(mock_allow, mock_create):
 
 FAKE_PR = {'request_id': 'abc', 'listing_id': 'L1', 'buyer_id': 'b1',
            'seller_id': 's1', 'message': '', 'status': 'pending'}
+AS_BUYER = {'X-User-Email': 'b1'}
+AS_SELLER = {'X-User-Email': 's1'}
+FAKE_LISTING = {'listing_id': 'L1', 'seller_id': 's1'}
 
 
 @patch('server.endpoints.prqry.read', return_value=[FAKE_PR], autospec=True)
 def test_get_purchase_requests(mock_read):
-    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}?buyer_id=b1')
+    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}?buyer_id=b1',
+                           headers=AS_BUYER)
     assert resp.status_code == OK
     assert resp.get_json()[ep.PURCHASE_REQUESTS_RESP] == [FAKE_PR]
     mock_read.assert_called_once_with(buyer_id='b1', seller_id=None,
@@ -198,15 +202,19 @@ def test_get_purchase_requests(mock_read):
 
 @patch('server.endpoints.prqry.read', return_value=None, autospec=True)
 def test_get_purchase_requests_db_unavailable(mock_read):
-    resp = TEST_CLIENT.get(ep.PURCHASE_REQUESTS_EP)
+    resp = TEST_CLIENT.get(ep.PURCHASE_REQUESTS_EP, headers=AS_BUYER)
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
+@patch('server.endpoints.lqry.read_one', return_value=FAKE_LISTING,
+       autospec=True)
 @patch('server.endpoints.lqry.exists', return_value=True, autospec=True)
 @patch('server.endpoints.prqry.create', return_value=FAKE_PR, autospec=True)
-def test_post_purchase_request(mock_create, mock_listing_exists):
+def test_post_purchase_request(mock_create, mock_listing_exists,
+                               mock_listing):
     body = {'listing_id': 'L1', 'buyer_id': 'b1', 'seller_id': 's1'}
-    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json=body)
+    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json=body,
+                            headers=AS_BUYER)
     assert resp.status_code == CREATED
     assert resp.get_json()[ep.PURCHASE_REQUEST_RESP] == FAKE_PR
 
@@ -214,23 +222,27 @@ def test_post_purchase_request(mock_create, mock_listing_exists):
 @patch('server.endpoints.prqry.create', side_effect=ValueError('bad'),
        autospec=True)
 def test_post_purchase_request_invalid(mock_create):
-    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json={})
+    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json={},
+                            headers=AS_BUYER)
     assert resp.status_code == BAD_REQUEST
 
 
 @patch('server.endpoints.prqry.create', return_value=None, autospec=True)
 def test_post_purchase_request_db_unavailable(mock_create):
-    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json={})
+    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json={},
+                            headers=AS_BUYER)
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
 @patch('server.endpoints.lqry.update', autospec=True)
 @patch('server.endpoints.prqry.update_status',
        return_value={**FAKE_PR, 'status': 'accepted'}, autospec=True)
+@patch('server.endpoints.prqry.read_one', return_value=FAKE_PR, autospec=True)
 @patch('server.endpoints.prqry.exists', return_value=True, autospec=True)
-def test_patch_purchase_request(mock_exists, mock_update, mock_listing_update):
+def test_patch_purchase_request(mock_exists, mock_read_one, mock_update,
+                                mock_listing_update):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/abc',
-                             json={'status': 'accepted'})
+                             json={'status': 'accepted'}, headers=AS_SELLER)
     assert resp.status_code == OK
     assert resp.get_json()[ep.PURCHASE_REQUEST_RESP]['status'] == 'accepted'
 
@@ -238,23 +250,25 @@ def test_patch_purchase_request(mock_exists, mock_update, mock_listing_update):
 @patch('server.endpoints.prqry.exists', return_value=False, autospec=True)
 def test_patch_purchase_request_not_found(mock_exists):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/nope',
-                             json={'status': 'accepted'})
+                             json={'status': 'accepted'}, headers=AS_SELLER)
     assert resp.status_code == NOT_FOUND
 
 
 @patch('server.endpoints.prqry.update_status', side_effect=ValueError('bad'),
        autospec=True)
+@patch('server.endpoints.prqry.read_one', return_value=FAKE_PR, autospec=True)
 @patch('server.endpoints.prqry.exists', return_value=True, autospec=True)
-def test_patch_purchase_request_invalid(mock_exists, mock_update):
+def test_patch_purchase_request_invalid(mock_exists, mock_read_one,
+                                        mock_update):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/abc',
-                             json={'status': 'banana'})
+                             json={'status': 'banana'}, headers=AS_SELLER)
     assert resp.status_code == BAD_REQUEST
 
 
 @patch('server.endpoints.prqry.exists', return_value=None, autospec=True)
 def test_patch_purchase_request_db_unavailable(mock_exists):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/abc',
-                             json={'status': 'accepted'})
+                             json={'status': 'accepted'}, headers=AS_SELLER)
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
@@ -797,7 +811,8 @@ def test_put_state_db_unavailable_during_update(mock_exists, mock_update):
 @patch('server.endpoints.prqry.read_one', return_value=FAKE_PR, autospec=True)
 @patch('server.endpoints.prqry.exists', return_value=True, autospec=True)
 def test_get_purchase_request(mock_exists, mock_read_one):
-    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}/abc')
+    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}/abc',
+                           headers=AS_BUYER)
     assert resp.status_code == OK
     assert resp.get_json()[ep.PURCHASE_REQUEST_RESP] == FAKE_PR
     mock_read_one.assert_called_once_with('abc')
@@ -805,13 +820,15 @@ def test_get_purchase_request(mock_exists, mock_read_one):
 
 @patch('server.endpoints.prqry.exists', return_value=False, autospec=True)
 def test_get_purchase_request_not_found(mock_exists):
-    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}/nope')
+    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}/nope',
+                           headers=AS_BUYER)
     assert resp.status_code == NOT_FOUND
 
 
 @patch('server.endpoints.prqry.exists', return_value=None, autospec=True)
 def test_get_purchase_request_db_unavailable(mock_exists):
-    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}/abc')
+    resp = TEST_CLIENT.get(f'{ep.PURCHASE_REQUESTS_EP}/abc',
+                           headers=AS_BUYER)
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
@@ -879,7 +896,8 @@ pytestmark = pytest.mark.usefixtures("state_store")
 @patch('server.endpoints.prqry.read', return_value=[FAKE_PR], autospec=True)
 def test_get_purchase_requests_by_listing(mock_read):
     resp = TEST_CLIENT.get(
-        f'{ep.PURCHASE_REQUESTS_EP}?listing_id=L1&status=pending')
+        f'{ep.PURCHASE_REQUESTS_EP}?listing_id=L1&status=pending',
+        headers=AS_SELLER)
     assert resp.status_code == OK
     assert resp.get_json()[ep.PURCHASE_REQUESTS_RESP] == [FAKE_PR]
     mock_read.assert_called_once_with(buyer_id=None, seller_id=None,
@@ -891,7 +909,8 @@ def test_get_purchase_requests_by_listing(mock_read):
 def test_post_purchase_request_listing_not_found(mock_listing_exists,
                                                  mock_create):
     body = {'listing_id': 'nope', 'buyer_id': 'b1', 'seller_id': 's1'}
-    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json=body)
+    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json=body,
+                            headers=AS_BUYER)
     assert resp.status_code == NOT_FOUND
     mock_create.assert_not_called()
 
@@ -899,18 +918,20 @@ def test_post_purchase_request_listing_not_found(mock_listing_exists,
 @patch('server.endpoints.lqry.exists', return_value=None, autospec=True)
 def test_post_purchase_request_listing_db_unavailable(mock_listing_exists):
     body = {'listing_id': 'L1', 'buyer_id': 'b1', 'seller_id': 's1'}
-    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json=body)
+    resp = TEST_CLIENT.post(ep.PURCHASE_REQUESTS_EP, json=body,
+                            headers=AS_BUYER)
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
 @patch('server.endpoints.lqry.update', autospec=True)
 @patch('server.endpoints.prqry.update_status',
        return_value={**FAKE_PR, 'status': 'accepted'}, autospec=True)
+@patch('server.endpoints.prqry.read_one', return_value=FAKE_PR, autospec=True)
 @patch('server.endpoints.prqry.exists', return_value=True, autospec=True)
-def test_accepting_marks_listing_sold(mock_exists, mock_update,
+def test_accepting_marks_listing_sold(mock_exists, mock_read_one, mock_update,
                                       mock_listing_update):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/abc',
-                             json={'status': 'accepted'})
+                             json={'status': 'accepted'}, headers=AS_SELLER)
     assert resp.status_code == OK
     mock_listing_update.assert_called_once_with('L1', status='sold')
 
@@ -918,11 +939,12 @@ def test_accepting_marks_listing_sold(mock_exists, mock_update,
 @patch('server.endpoints.lqry.update', autospec=True)
 @patch('server.endpoints.prqry.update_status',
        return_value={**FAKE_PR, 'status': 'rejected'}, autospec=True)
+@patch('server.endpoints.prqry.read_one', return_value=FAKE_PR, autospec=True)
 @patch('server.endpoints.prqry.exists', return_value=True, autospec=True)
-def test_rejecting_leaves_listing_alone(mock_exists, mock_update,
-                                        mock_listing_update):
+def test_rejecting_leaves_listing_alone(mock_exists, mock_read_one,
+                                        mock_update, mock_listing_update):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/abc',
-                             json={'status': 'rejected'})
+                             json={'status': 'rejected'}, headers=AS_SELLER)
     assert resp.status_code == OK
     mock_listing_update.assert_not_called()
 
@@ -931,11 +953,12 @@ def test_rejecting_leaves_listing_alone(mock_exists, mock_update,
        autospec=True)
 @patch('server.endpoints.prqry.update_status',
        return_value={**FAKE_PR, 'status': 'accepted'}, autospec=True)
+@patch('server.endpoints.prqry.read_one', return_value=FAKE_PR, autospec=True)
 @patch('server.endpoints.prqry.exists', return_value=True, autospec=True)
-def test_accepting_when_listing_removed(mock_exists, mock_update,
-                                        mock_listing_update):
+def test_accepting_when_listing_removed(mock_exists, mock_read_one,
+                                        mock_update, mock_listing_update):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/abc',
-                             json={'status': 'accepted'})
+                             json={'status': 'accepted'}, headers=AS_SELLER)
     assert resp.status_code == OK
     assert resp.get_json()[ep.PURCHASE_REQUEST_RESP]['status'] == 'accepted'
 

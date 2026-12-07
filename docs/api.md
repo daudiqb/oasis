@@ -46,7 +46,16 @@ Users and their auth codes live in the `users` collection (`users/query.py`).
 A security record that requires the `login` check is satisfied only by a
 correct `auth_code`. No endpoint requires that check yet.
 
-Reads never need the header. **Purchase requests do not need it yet.**
+Reads of states, cities and listings never need the header.
+
+**Purchase requests are private**, so every purchase request endpoint except
+`/purchase-requests/fields` needs the header, and the user is checked against
+the request itself: `buyer_id` and `seller_id` are the users' emails.
+
+- You can only send a request as yourself (`buyer_id` must be your email), and
+  `seller_id` must be the listing's seller.
+- You only see requests where you are the buyer or the seller.
+- Only the seller can accept or reject a request; only the buyer can cancel.
 
 ## Endpoint summary
 
@@ -71,11 +80,11 @@ Reads never need the header. **Purchase requests do not need it yet.**
 | GET | /listings/{listing_id} | Get one listing | No |
 | PATCH | /listings/{listing_id} | Edit a listing or change its status | Yes |
 | DELETE | /listings/{listing_id} | Delete a listing | Yes |
-| GET | /purchase-requests | List purchase requests, with filters | No |
+| GET | /purchase-requests | List your own purchase requests, with filters | Yes |
 | GET | /purchase-requests/fields | Describe the purchase request fields | No |
-| POST | /purchase-requests | Send a request to buy a listing | No |
-| GET | /purchase-requests/{request_id} | Get one purchase request | No |
-| PATCH | /purchase-requests/{request_id} | Accept, reject or cancel a request | No |
+| POST | /purchase-requests | Send a request to buy a listing | Yes |
+| GET | /purchase-requests/{request_id} | Get one purchase request | Yes |
+| PATCH | /purchase-requests/{request_id} | Accept, reject or cancel a request | Yes |
 
 ## System
 
@@ -236,19 +245,24 @@ A purchase request has `request_id`, `listing_id`, `buyer_id`, `seller_id`,
 
 ### `GET /purchase-requests`
 
-Returns `{"Purchase requests": [request, ...]}`. Optional query filters:
+Needs `X-User-Email`. Returns `{"Purchase requests": [request, ...]}`, only the
+requests where you are the buyer or the seller. Optional query filters:
 `buyer_id` (a buyer's outgoing requests), `seller_id` (a seller's incoming
-requests), `listing_id` and `status`. Codes: 200, 503.
+requests), `listing_id` and `status`.
+
+Codes: 200; 401 no header; 503 database down.
 
 ### `POST /purchase-requests`
 
-Body: `listing_id`, `buyer_id` and `seller_id` are required; `message` is
-optional. The listing must exist, the buyer cannot be the seller, and a buyer
-may have only one pending request per listing. Returns 201 with `Message` and
-`Purchase request`.
+Needs `X-User-Email`. Body: `listing_id`, `buyer_id` and `seller_id` are
+required; `message` is optional. `buyer_id` must be your own email, and
+`seller_id` must be the listing's seller. The listing must exist, the buyer
+cannot be the seller, and a buyer may have only one pending request per
+listing. Returns 201 with `Message` and `Purchase request`.
 
-Codes: 201 sent; 400 missing ID, own listing or a duplicate pending request;
-404 the listing does not exist; 503 database down.
+Codes: 201 sent; 400 missing ID, wrong seller, own listing or a duplicate
+pending request; 401 no header; 403 `buyer_id` is not you; 404 the listing
+does not exist; 503 database down.
 
 ### `GET /purchase-requests/fields`
 
@@ -259,17 +273,22 @@ the database. Returns `{"Fields": {...}}`. Codes: 200.
 
 ### `GET /purchase-requests/{request_id}`
 
-Returns `{"Purchase request": request}`. Codes: 200; 404 no such request;
-503 database down.
+Needs `X-User-Email`. Returns `{"Purchase request": request}`, only to its
+buyer or seller.
+
+Codes: 200; 401 no header; 403 you are neither the buyer nor the seller;
+404 no such request; 503 database down.
 
 ### `PATCH /purchase-requests/{request_id}`
 
-Body: `status`, one of `accepted`, `rejected` or `cancelled`. Only a pending
-request can be changed. Accepting a request also marks its listing `sold`.
-Returns 200 with `Message` and `Purchase request`.
+Needs `X-User-Email`. Body: `status`, one of `accepted`, `rejected` or
+`cancelled`. Only the seller can accept or reject; only the buyer can cancel.
+Only a pending request can be changed. Accepting a request also marks its
+listing `sold`. Returns 200 with `Message` and `Purchase request`.
 
 Codes: 200 updated; 400 invalid status or the request is no longer pending;
-404 no such request; 503 database down.
+401 no header; 403 you are not a party to it, or not the right party for that
+status; 404 no such request; 503 database down.
 
 ## Examples
 
@@ -283,6 +302,8 @@ curl -X POST http://127.0.0.1:8000/listings \
 
 curl 'http://127.0.0.1:8000/listings?state=NY&search=lamp'
 
+# the seller accepts a request sent to them:
 curl -X PATCH http://127.0.0.1:8000/purchase-requests/<request_id> \
-  -H 'Content-Type: application/json' -d '{"status": "accepted"}'
+  -H 'Content-Type: application/json' -H 'X-User-Email: seller1' \
+  -d '{"status": "accepted"}'
 ```

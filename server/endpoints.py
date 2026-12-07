@@ -10,7 +10,8 @@ from flask_cors import CORS
 
 import werkzeug.exceptions as wz
 
-from server.permissions import USER_EMAIL_HEADER, needs_permission
+from server.permissions import (
+    USER_EMAIL_HEADER, acting_user, needs_permission)
 
 import security.security as sec
 import states.query as sqry
@@ -651,13 +652,18 @@ PURCHASE_REQUEST_FIELDS_RESP = 'Fields'
 PURCHASE_REQUESTS_RESP = 'Purchase requests'
 PURCHASE_REQUEST_RESP = 'Purchase request'
 
+PURCHASE_REQUEST_HEADER = {USER_EMAIL_HEADER: {
+    'in': 'header', 'required': True, 'description': 'Acting user email',
+}}
+
 PURCHASE_REQUEST_CREATE_FLDS = api.model('CreatePurchaseRequest', {
     prqry.LISTING_ID: fields.String(
         required=True, description='ID of the listing to buy'),
     prqry.BUYER_ID: fields.String(
-        required=True, description='ID of the buyer'),
+        required=True,
+        description='ID of the buyer; must be the acting user'),
     prqry.SELLER_ID: fields.String(
-        required=True, description='ID of the seller (not the buyer)'),
+        required=True, description="ID of the listing's seller"),
     prqry.MESSAGE: fields.String(description='Optional note to the seller'),
 })
 
@@ -677,6 +683,24 @@ PURCHASE_REQUEST_FIELDS_RESPONSE = api.model('PurchaseRequestFieldsResponse', {
 })
 
 
+def is_party(req: dict, user: str) -> bool:
+    """True if the user is the buyer or the seller of this request."""
+    return user in (req.get(prqry.BUYER_ID), req.get(prqry.SELLER_ID))
+
+
+def load_request(request_id: str) -> dict:
+    """Return a purchase request, or raise 404 (missing) / 503 (DB down)."""
+    request_exists = prqry.exists(request_id)
+    if request_exists is None:
+        raise wz.ServiceUnavailable('Database may be down.')
+    if not request_exists:
+        raise wz.NotFound(f'Purchase request {request_id} not found.')
+    current = prqry.read_one(request_id)
+    if current is None:
+        raise wz.ServiceUnavailable('Database may be down.')
+    return current
+
+
 @purchase_requests_ns.route(PURCHASE_REQUEST_FIELDS_EP)
 class PurchaseRequestFields(Resource):
     """Describe the public fields of a purchase request."""
@@ -693,36 +717,48 @@ class PurchaseRequests(Resource):
     """
     Send purchase requests, and view them.
     """
-    @api.doc(params={prqry.BUYER_ID: 'Outgoing requests of this buyer',
+    @api.doc(params={**PURCHASE_REQUEST_HEADER,
+                     prqry.BUYER_ID: 'Outgoing requests of this buyer',
                      prqry.SELLER_ID: 'Incoming requests of this seller',
                      prqry.LISTING_ID: 'Requests for this listing',
                      prqry.STATUS: 'Only requests with this status'})
     @api.response(HTTPStatus.OK.value, 'Success')
+    @api.response(HTTPStatus.UNAUTHORIZED.value, 'Missing user email')
     @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
     def get(self):
         """
-        Return purchase requests. Use buyer_id for a buyer's outgoing
-        requests, seller_id for a seller's incoming ones, and listing_id
-        for the requests on one listing.
+        Return the acting user's own purchase requests, as buyer or seller.
+        Use buyer_id for outgoing requests, seller_id for incoming ones, and
+        listing_id for the requests on one listing.
         """
+        user = acting_user()
         requests = prqry.read(buyer_id=request.args.get(prqry.BUYER_ID),
                               seller_id=request.args.get(prqry.SELLER_ID),
                               status=request.args.get(prqry.STATUS),
                               listing_id=request.args.get(prqry.LISTING_ID))
         if requests is None:
             raise wz.ServiceUnavailable('Database may be down.')
-        return {PURCHASE_REQUESTS_RESP: requests}
+        return {PURCHASE_REQUESTS_RESP: [
+            req for req in requests if is_party(req, user)]}
 
+    @api.doc(params=PURCHASE_REQUEST_HEADER)
     @api.expect(PURCHASE_REQUEST_CREATE_FLDS)
     @api.response(HTTPStatus.CREATED.value, 'Created')
     @api.response(HTTPStatus.BAD_REQUEST.value, 'Bad Request')
+    @api.response(HTTPStatus.UNAUTHORIZED.value, 'Missing user email')
+    @api.response(HTTPStatus.FORBIDDEN.value, 'Buyer is not the acting user')
     @api.response(HTTPStatus.NOT_FOUND.value, 'Listing Not Found')
     @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
     def post(self):
         """
-        Send a request to buy a listing. The listing must exist.
+        Send a request to buy a listing, as the acting user. The listing
+        must exist and seller_id must be its seller.
         """
+        user = acting_user()
         data = request.get_json(silent=True) or {}
+        buyer_id = data.get(prqry.BUYER_ID)
+        if buyer_id and buyer_id != user:
+            raise wz.Forbidden('You can only send requests as yourself.')
         listing_id = data.get(prqry.LISTING_ID)
         if listing_id:
             listing_exists = lqry.exists(listing_id)
@@ -730,6 +766,12 @@ class PurchaseRequests(Resource):
                 raise wz.ServiceUnavailable('Database may be down.')
             if not listing_exists:
                 raise wz.NotFound(f'Listing {listing_id} not found.')
+            listing = lqry.read_one(listing_id)
+            if listing is None:
+                raise wz.ServiceUnavailable('Database may be down.')
+            seller_id = data.get(prqry.SELLER_ID)
+            if seller_id and seller_id != listing.get(lqry.SELLER_ID):
+                raise wz.BadRequest("seller_id must be the listing's seller.")
         try:
             new_request = prqry.create(data.get(prqry.LISTING_ID),
                                        data.get(prqry.BUYER_ID),
@@ -748,35 +790,45 @@ class PurchaseRequest(Resource):
     """
     Operations on a single purchase request.
     """
+    @api.doc(params=PURCHASE_REQUEST_HEADER)
     @api.response(HTTPStatus.OK.value, 'Success')
+    @api.response(HTTPStatus.UNAUTHORIZED.value, 'Missing user email')
+    @api.response(HTTPStatus.FORBIDDEN.value, 'Not the buyer or the seller')
     @api.response(HTTPStatus.NOT_FOUND.value, 'Not Found')
     @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
     def get(self, request_id):
         """
-        Return one purchase request.
+        Return one purchase request, to its buyer or seller only.
         """
-        request_exists = prqry.exists(request_id)
-        if request_exists is None:
-            raise wz.ServiceUnavailable('Database may be down.')
-        if not request_exists:
-            raise wz.NotFound(f'Purchase request {request_id} not found.')
-        return {PURCHASE_REQUEST_RESP: prqry.read_one(request_id)}
+        user = acting_user()
+        current = load_request(request_id)
+        if not is_party(current, user):
+            raise wz.Forbidden('Only the buyer or seller can see this.')
+        return {PURCHASE_REQUEST_RESP: current}
 
+    @api.doc(params=PURCHASE_REQUEST_HEADER)
     @api.expect(PURCHASE_REQUEST_UPDATE_FLDS)
     @api.response(HTTPStatus.OK.value, 'Success')
     @api.response(HTTPStatus.BAD_REQUEST.value, 'Bad Request')
+    @api.response(HTTPStatus.UNAUTHORIZED.value, 'Missing user email')
+    @api.response(HTTPStatus.FORBIDDEN.value, 'Not allowed to change it')
     @api.response(HTTPStatus.NOT_FOUND.value, 'Not Found')
     @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
     def patch(self, request_id):
         """
-        Accept, reject, or cancel a pending purchase request.
+        Accept or reject (seller) or cancel (buyer) a pending request.
         """
+        user = acting_user()
         data = request.get_json(silent=True) or {}
-        request_exists = prqry.exists(request_id)
-        if request_exists is None:
-            raise wz.ServiceUnavailable('Database may be down.')
-        if not request_exists:
-            raise wz.NotFound(f'Purchase request {request_id} not found.')
+        current = load_request(request_id)
+        if not is_party(current, user):
+            raise wz.Forbidden('Only the buyer or seller can change this.')
+        status = data.get(prqry.STATUS)
+        if (status in (prqry.ACCEPTED, prqry.REJECTED)
+                and user != current.get(prqry.SELLER_ID)):
+            raise wz.Forbidden('Only the seller can accept or reject.')
+        if status == prqry.CANCELLED and user != current.get(prqry.BUYER_ID):
+            raise wz.Forbidden('Only the buyer can cancel.')
         try:
             updated = prqry.update_status(request_id,
                                           data.get(prqry.STATUS))
