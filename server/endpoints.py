@@ -17,6 +17,7 @@ import states.query as sqry
 import states.fields as sflds
 import cities.query as cqry
 import purchase_requests.query as prqry
+import purchase_requests.fields as pflds
 import listings.query as lqry
 
 app = Flask(__name__)
@@ -645,6 +646,8 @@ class Listing(Resource):
 
 PURCHASE_REQUESTS_EP = '/purchase-requests'
 PURCHASE_REQUEST_EP = f'{PURCHASE_REQUESTS_EP}/<request_id>'
+PURCHASE_REQUEST_FIELDS_EP = f'{PURCHASE_REQUESTS_EP}/fields'
+PURCHASE_REQUEST_FIELDS_RESP = 'Fields'
 PURCHASE_REQUESTS_RESP = 'Purchase requests'
 PURCHASE_REQUEST_RESP = 'Purchase request'
 
@@ -663,6 +666,26 @@ PURCHASE_REQUEST_UPDATE_FLDS = api.model('UpdatePurchaseRequest', {
         required=True, enum=list(prqry.NEW_STATUSES),
         description='New status for a pending request'),
 })
+
+
+PURCHASE_REQUEST_FIELDS_RESPONSE = api.model('PurchaseRequestFieldsResponse', {
+    PURCHASE_REQUEST_FIELDS_RESP: fields.Raw(
+        required=True,
+        description='Each purchase request field name with its display '
+                    + 'name, type, required flag, default, allowed values '
+                    + 'and description'),
+})
+
+
+@purchase_requests_ns.route(PURCHASE_REQUEST_FIELDS_EP)
+class PurchaseRequestFields(Resource):
+    """Describe the public fields of a purchase request."""
+
+    @api.response(HTTPStatus.OK.value, 'Purchase request field metadata',
+                  PURCHASE_REQUEST_FIELDS_RESPONSE)
+    def get(self):
+        """Return purchase request field metadata without a database."""
+        return {PURCHASE_REQUEST_FIELDS_RESP: pflds.get_flds()}
 
 
 @purchase_requests_ns.route(PURCHASE_REQUESTS_EP)

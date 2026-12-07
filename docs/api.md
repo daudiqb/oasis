@@ -72,6 +72,7 @@ Reads never need the header. **Purchase requests do not need it yet.**
 | PATCH | /listings/{listing_id} | Edit a listing or change its status | Yes |
 | DELETE | /listings/{listing_id} | Delete a listing | Yes |
 | GET | /purchase-requests | List purchase requests, with filters | No |
+| GET | /purchase-requests/fields | Describe the purchase request fields | No |
 | POST | /purchase-requests | Send a request to buy a listing | No |
 | GET | /purchase-requests/{request_id} | Get one purchase request | No |
 | PATCH | /purchase-requests/{request_id} | Accept, reject or cancel a request | No |
@@ -248,6 +249,13 @@ may have only one pending request per listing. Returns 201 with `Message` and
 
 Codes: 201 sent; 400 missing ID, own listing or a duplicate pending request;
 404 the listing does not exist; 503 database down.
+
+### `GET /purchase-requests/fields`
+
+The data dictionary for a purchase request: for each field its display name,
+type, whether it is required, whether the server sets it (`read_only`), its
+default, the allowed values for `status`, and a description. Works without
+the database. Returns `{"Fields": {...}}`. Codes: 200.
 
 ### `GET /purchase-requests/{request_id}`
 

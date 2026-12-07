@@ -11,7 +11,8 @@ OK = 200
 WRITE_METHODS = ('post', 'put', 'patch', 'delete')
 HTTP_METHODS = ('get', 'post', 'put', 'patch', 'delete')
 # Endpoints that never touch the database:
-NO_DB_PATHS = ('/hello', '/endpoints', '/states/fields')
+NO_DB_PATHS = ('/hello', '/endpoints', '/states/fields',
+               '/purchase-requests/fields')
 # Routes Flask and flask-restx add themselves (not ours to document):
 BUILT_IN_PREFIXES = ('/static', '/swagger', '/swaggerui')
 
