@@ -200,3 +200,81 @@
   background: rgba(107, 114, 128, 0.15);
   color: #4b5563;
 }
+
+.user-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+.user-email input {
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.buy-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.buy-section textarea {
+  font: inherit;
+  font-size: 15px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.buy-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.buy-button,
+.buy-cancel {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.buy-button {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+}
+
+.buy-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.buy-cancel {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+.buy-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.request-sent {
+  color: #16a34a;
+}

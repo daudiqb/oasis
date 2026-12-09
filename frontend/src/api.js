@@ -61,3 +61,25 @@ export function getCities() {
     .then(handleResponse)
     .then((body) => body[CITIES_KEY]);
 }
+
+const PURCHASE_REQUEST_KEY = "Purchase request";
+
+// The server checks that buyer_id is the acting user and that seller_id
+// is really the listing's seller, so both come from the listing itself.
+export function sendPurchaseRequest(listing, buyerEmail, message) {
+  return fetch(`${API_BASE}/purchase-requests`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      [USER_EMAIL_HEADER]: buyerEmail,
+    },
+    body: JSON.stringify({
+      listing_id: listing.listing_id,
+      buyer_id: buyerEmail,
+      seller_id: listing.seller_id,
+      message,
+    }),
+  })
+    .then(handleResponse)
+    .then((body) => body[PURCHASE_REQUEST_KEY]);
+}

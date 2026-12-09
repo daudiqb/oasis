@@ -1,15 +1,97 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
-import { getListings } from './api'
+import { getListings, sendPurchaseRequest } from './api'
 import CreateListingForm from './CreateListingForm'
 
 const STATUSES = ['available', 'pending', 'sold']
+const EMAIL_KEY = 'oasis-user-email'
+
+// Storage can be blocked (private windows); the page must still work.
+function loadEmail() {
+  try {
+    return localStorage.getItem(EMAIL_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function saveEmail(email) {
+  try {
+    localStorage.setItem(EMAIL_KEY, email)
+  } catch {
+    // nothing to do: the email just won't be remembered
+  }
+}
 
 function formatPrice(price) {
   return `$${Number(price).toFixed(2)}`
 }
 
-function ListingCard({ listing }) {
+function BuyButton({ listing, userEmail }) {
+  const [open, setOpen] = useState(false)
+  const [message, setMessage] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState(null)
+
+  if (listing.status !== 'available') return null
+  if (userEmail && userEmail === listing.seller_id) {
+    return <p className="buy-note">This is your listing.</p>
+  }
+  if (sent) return <p className="buy-note request-sent">Request sent to the seller.</p>
+
+  async function send(e) {
+    e.preventDefault()
+    setError(null)
+    setSending(true)
+    try {
+      await sendPurchaseRequest(listing, userEmail, message.trim())
+      setSent(true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="buy-section">
+        <button
+          type="button"
+          className="buy-button"
+          disabled={!userEmail}
+          onClick={() => setOpen(true)}
+        >
+          Request to buy
+        </button>
+        {!userEmail && <p className="buy-note">Enter your email above to request this item.</p>}
+      </div>
+    )
+  }
+
+  return (
+    <form className="buy-section" onSubmit={send}>
+      <textarea
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        placeholder="Optional message to the seller"
+        rows={2}
+      />
+      <div className="buy-actions">
+        <button type="submit" className="buy-button" disabled={sending || !userEmail}>
+          {sending ? 'Sending…' : 'Send request'}
+        </button>
+        <button type="button" className="buy-cancel" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      {error && <p className="state-error buy-note">{error}</p>}
+    </form>
+  )
+}
+
+function ListingCard({ listing, userEmail }) {
   return (
     <li className="listing-card">
       <div className="listing-card-top">
@@ -24,6 +106,7 @@ function ListingCard({ listing }) {
         </span>
         <span className="tag">{listing.seller_id}</span>
       </div>
+      <BuyButton listing={listing} userEmail={userEmail} />
     </li>
   )
 }
@@ -36,6 +119,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [showForm, setShowForm] = useState(false)
+  const [userEmail, setUserEmail] = useState(loadEmail)
 
   useEffect(() => {
     let active = true
@@ -74,6 +158,19 @@ function App() {
       <header className="app-header">
         <h1>Campus Marketplace</h1>
         <p>Browse items other students are selling</p>
+        <label className="user-email">
+          Your email
+          <input
+            type="email"
+            value={userEmail}
+            onChange={(e) => {
+              const email = e.target.value.trim()
+              setUserEmail(email)
+              saveEmail(email)
+            }}
+            placeholder="you@nyu.edu"
+          />
+        </label>
         <button
           type="button"
           className="toggle-form-button"
@@ -126,7 +223,7 @@ function App() {
         {!loading && !error && visible.length > 0 && (
           <ul className="listings-grid">
             {visible.map((listing) => (
-              <ListingCard key={listing.listing_id} listing={listing} />
+              <ListingCard key={listing.listing_id} listing={listing} userEmail={userEmail} />
             ))}
           </ul>
         )}
