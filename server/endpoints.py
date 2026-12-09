@@ -17,6 +17,7 @@ import security.security as sec
 import states.query as sqry
 import states.fields as sflds
 import cities.query as cqry
+import cities.fields as cflds
 import purchase_requests.query as prqry
 import purchase_requests.fields as pflds
 import listings.fields as lflds
@@ -61,6 +62,8 @@ CITIES_EP = '/cities'
 CITIES_RESP = 'Cities'
 CITY_EP = f'{CITIES_EP}/<state_code>/<name>'
 CITIES_NEAR_EP = f'{CITIES_EP}/near'
+CITY_FIELDS_EP = f'{CITIES_EP}/fields'
+CITY_FIELDS_RESP = 'Fields'
 CITY_STATE_ARG = 'state'
 NEAR_LAT_ARG = 'lat'
 NEAR_LNG_ARG = 'lng'
@@ -342,6 +345,25 @@ CITY_UPDATE_FLDS = api.model('UpdateCity', {
     cqry.LATITUDE: fields.Float(description='New latitude'),
     cqry.LONGITUDE: fields.Float(description='New longitude'),
 })
+
+
+CITY_FIELDS_RESPONSE = api.model('CityFieldsResponse', {
+    CITY_FIELDS_RESP: fields.Raw(
+        required=True,
+        description='Each city field name with its display name, type, '
+                    + 'required and updatable flags, and description'),
+})
+
+
+@cities_ns.route(CITY_FIELDS_EP)
+class CityFields(Resource):
+    """Describe the public fields of a city."""
+
+    @api.response(HTTPStatus.OK.value, 'City field metadata',
+                  CITY_FIELDS_RESPONSE)
+    def get(self):
+        """Return city field metadata without a database."""
+        return {CITY_FIELDS_RESP: cflds.get_flds()}
 
 
 @cities_ns.route(CITIES_NEAR_EP)

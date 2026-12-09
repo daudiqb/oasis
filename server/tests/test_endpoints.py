@@ -105,6 +105,13 @@ def test_get_cities_db_unavailable(mock_read):
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
+@patch('data.db_connect.is_db_up', return_value=False, autospec=True)
+def test_get_city_fields_without_database(mock_is_db_up):
+    resp = TEST_CLIENT.get(ep.CITY_FIELDS_EP)
+    assert resp.status_code == OK
+    assert resp.get_json() == {ep.CITY_FIELDS_RESP: ep.cflds.get_flds()}
+
+
 NEAR_QUERY = f'{ep.CITIES_NEAR_EP}?lat=40.7&lng=-74.0&miles=5'
 
 

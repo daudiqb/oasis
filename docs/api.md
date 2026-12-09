@@ -71,6 +71,7 @@ the request itself: `buyer_id` and `seller_id` are the users' emails.
 | DELETE | /states/{state_code} | Delete a state with no cities | Yes |
 | GET | /cities | List cities, optionally only one state's | No |
 | GET | /cities/near | Cities within some miles of a point | No |
+| GET | /cities/fields | Describe the city fields | No |
 | POST | /cities | Create a city | Yes |
 | GET | /cities/{state_code}/{name} | Get one city | No |
 | PUT | /cities/{state_code}/{name} | Change a city's coordinates | Yes |
@@ -160,6 +161,13 @@ identified by its state code plus name, and its state must exist.
 
 Returns `{"Cities": [city, ...]}`. Optional query filter: `state` (only
 cities with that state code), e.g. `/cities?state=NY`. Codes: 200, 503.
+
+### `GET /cities/fields`
+
+The data dictionary for a city: for each field its display name, type,
+whether it is required, whether PUT can change it (`updatable`), and a
+description. Works without the database. Returns `{"Fields": {...}}`.
+Codes: 200.
 
 ### `GET /cities/near`
 
