@@ -16,6 +16,7 @@ Swagger spec drift apart, so keep them in step.
 - **Success bodies:** a JSON object. Lists and records are wrapped under a key
   (`States:`, `State`, `Cities`, `City`, `Listings`, `Listing`,
   `Purchase requests`, `Purchase request`). Changes also return `Message`.
+  Each also carries `_links` (see [Links in responses](#links-in-responses)).
 - **Error bodies:** flask-restx returns `{"message": "..."}` with the status code.
 - **IDs:** states use a two-letter code (`NY`), cities are identified by state
   code plus name, listings and purchase requests by a generated `listing_id` /
@@ -57,6 +58,43 @@ the request itself: `buyer_id` and `seller_id` are the users' emails.
 - You only see requests where you are the buyer or the seller.
 - Only the seller can accept or reject a request; only the buyer can cancel.
 
+### Links in responses
+
+Every successful response that holds states, cities, listings or purchase
+requests also has a top-level `_links` object (HATEOAS), so a client can follow
+links instead of building URLs. The records themselves are unchanged. Errors
+and the `/fields`, `/hello` and `/swagger.json` responses have no `_links`.
+
+```json
+{
+  "Listing": {"listing_id": "L1", "city": "Brooklyn", "state_code": "NY"},
+  "_links": {
+    "self": {"href": "/listings/L1"},
+    "city": {"href": "/cities/NY/Brooklyn"},
+    "update": {"href": "/listings/L1", "method": "PATCH"}
+  }
+}
+```
+
+A link is `{"href": ..., "method": ..., "body": ...}`. `method` is left out for
+`GET`; `body` is the JSON to send, when a link needs one. Links show what
+exists, not what you may do: writes still need `X-User-Email`. A collection's
+`item` is a list of links, one per record. Query filters stay in a collection's
+`self` link.
+
+| Response | Links |
+|----------|-------|
+| `States:`, `Cities`, `Listings`, `Purchase requests` | `self`, `fields`, `create`, `item` |
+| `State` | `self`, `collection`, `cities`, `update`, `delete` |
+| `City` | `self`, `collection`, `state`, `listings`, `update`, `delete` |
+| `Listing` | `self`, `collection`, `city`, `state`, `requests`, `update`, `delete` |
+| `Purchase request` | `self`, `collection`, `listing`, `accept`, `reject`, `cancel` |
+| `Available endpoints` | `self`, `states`, `cities`, `listings`, `purchase_requests` |
+
+On a pending purchase request, `accept` and `reject` (a `PATCH` with the
+`status` in `body`) appear only for its seller, and `cancel` only for its
+buyer, judged by `X-User-Email`. A finished request has none of the three.
+
 ## Endpoint summary
 
 | Method | Path | Purpose | Needs header |
@@ -97,8 +135,8 @@ Returns `{"hello": "world"}`. Use it to see that the server is up. Codes: 200.
 
 ### `GET /endpoints`
 
-Returns `{"Available endpoints": [...]}`, a sorted list of every route path.
-Codes: 200.
+Returns `{"Available endpoints": [...]}`, a sorted list of every route path,
+and `_links` to the four collections. Codes: 200.
 
 ## States
 
@@ -326,6 +364,10 @@ curl -X POST http://127.0.0.1:8000/listings \
        "state_code": "NY", "seller_id": "seller1"}'
 
 curl 'http://127.0.0.1:8000/listings?state=NY&search=lamp'
+
+# follow a link from a response instead of building the URL yourself:
+curl http://127.0.0.1:8000/listings/<listing_id>        # see _links.city
+curl http://127.0.0.1:8000/cities/NY/Brooklyn
 
 # the seller accepts a request sent to them:
 curl -X PATCH http://127.0.0.1:8000/purchase-requests/<request_id> \
