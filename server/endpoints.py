@@ -19,6 +19,7 @@ import states.fields as sflds
 import cities.query as cqry
 import purchase_requests.query as prqry
 import purchase_requests.fields as pflds
+import listings.fields as lflds
 import listings.query as lqry
 
 app = Flask(__name__)
@@ -68,6 +69,8 @@ CITY_RESP = 'City'
 LISTINGS_EP = '/listings'
 LISTINGS_RESP = 'Listings'
 LISTING_EP = f'{LISTINGS_EP}/<listing_id>'
+LISTING_FIELDS_EP = f'{LISTINGS_EP}/fields'
+LISTING_FIELDS_RESP = 'Fields'
 LISTING_RESP = 'Listing'
 LISTING_CITY_ARG = 'city'
 LISTING_STATE_ARG = 'state'
@@ -558,6 +561,26 @@ class Listings(Resource):
             raise wz.ServiceUnavailable('Database may be down.')
         return ({MESSAGE: 'Listing created.', LISTING_RESP: listing},
                 HTTPStatus.CREATED)
+
+
+LISTING_FIELDS_RESPONSE = api.model('ListingFieldsResponse', {
+    LISTING_FIELDS_RESP: fields.Raw(
+        required=True,
+        description='Each listing field name with its display name, type, '
+                    + 'required flag, default, allowed values and '
+                    + 'description'),
+})
+
+
+@listings_ns.route(LISTING_FIELDS_EP)
+class ListingFields(Resource):
+    """Describe the public fields of a listing."""
+
+    @api.response(HTTPStatus.OK.value, 'Listing field metadata',
+                  LISTING_FIELDS_RESPONSE)
+    def get(self):
+        """Return listing field metadata without a database."""
+        return {LISTING_FIELDS_RESP: lflds.get_flds()}
 
 
 LISTING_UPDATE_FLDS = api.model('UpdateListing', {

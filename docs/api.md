@@ -77,6 +77,7 @@ the request itself: `buyer_id` and `seller_id` are the users' emails.
 | DELETE | /cities/{state_code}/{name} | Delete a city | Yes |
 | GET | /listings | List listings, with filters | No |
 | POST | /listings | Create a listing | Yes |
+| GET | /listings/fields | Describe the listing fields | No |
 | GET | /listings/{listing_id} | Get one listing | No |
 | PATCH | /listings/{listing_id} | Edit a listing or change its status | Yes |
 | DELETE | /listings/{listing_id} | Delete a listing | Yes |
@@ -215,6 +216,13 @@ listing starts as `available`. Returns 201 with `Message` and `Listing`.
 
 Codes: 201 created; 400 bad body, invalid value or the city does not exist;
 401 no header; 403 not permitted; 503 database down.
+
+### `GET /listings/fields`
+
+The data dictionary for a listing: for each field its display name, type,
+whether it is required, whether the server sets it (`read_only`), its default,
+the allowed values for `status`, and a description. Works without the
+database. Returns `{"Fields": {...}}`. Codes: 200.
 
 ### `GET /listings/{listing_id}`
 
