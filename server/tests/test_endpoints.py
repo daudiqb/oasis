@@ -17,6 +17,13 @@ import server.endpoints as ep
 TEST_CLIENT = ep.app.test_client()
 
 
+def without_links(resp):
+    """The JSON body minus the HATEOAS `_links` (tested in test_links.py)."""
+    body = resp.get_json()
+    body.pop('_links', None)
+    return body
+
+
 @pytest.fixture(autouse=True)
 def mock_database_connection():
     with patch('data.db_connect.connect_db'):
@@ -50,7 +57,7 @@ def test_get_states_db_unavailable(mock_is_db_up):
 def test_get_state(mock_exists, mock_read_one):
     resp = TEST_CLIENT.get(f'{ep.STATES_EP}/AL')
     assert resp.status_code == OK
-    assert resp.get_json() == {ep.STATE_RESP: mock_read_one.return_value}
+    assert without_links(resp) == {ep.STATE_RESP: mock_read_one.return_value}
     mock_exists.assert_called_once_with('AL')
     mock_read_one.assert_called_once_with('AL')
 
@@ -86,7 +93,7 @@ def test_get_state_db_unavailable_during_read(mock_exists, mock_read_one):
 def test_get_cities(mock_read):
     resp = TEST_CLIENT.get(ep.CITIES_EP)
     assert resp.status_code == OK
-    assert resp.get_json() == {ep.CITIES_RESP: mock_read.return_value}
+    assert without_links(resp) == {ep.CITIES_RESP: mock_read.return_value}
     mock_read.assert_called_once_with(state_code=None)
 
 
@@ -120,7 +127,7 @@ NEAR_QUERY = f'{ep.CITIES_NEAR_EP}?lat=40.7&lng=-74.0&miles=5'
 def test_get_cities_near(mock_near):
     resp = TEST_CLIENT.get(NEAR_QUERY)
     assert resp.status_code == OK
-    assert resp.get_json() == {ep.CITIES_RESP: mock_near.return_value}
+    assert without_links(resp) == {ep.CITIES_RESP: mock_near.return_value}
     mock_near.assert_called_once_with(40.7, -74.0, 5.0)
 
 
@@ -286,7 +293,7 @@ def test_patch_purchase_request_db_unavailable(mock_exists):
 def test_get_city(mock_exists, mock_read_one):
     resp = TEST_CLIENT.get(f'{ep.CITIES_EP}/NY/Brooklyn')
     assert resp.status_code == OK
-    assert resp.get_json() == {ep.CITY_RESP: mock_read_one.return_value}
+    assert without_links(resp) == {ep.CITY_RESP: mock_read_one.return_value}
     mock_exists.assert_called_once_with('Brooklyn', 'NY')
 
 
@@ -471,7 +478,7 @@ def test_get_listings_near(mock_near):
     resp = TEST_CLIENT.get(f'{ep.LISTINGS_NEAR_EP}?lat=40.7&lng=-74.0'
                            '&miles=5')
     assert resp.status_code == OK
-    assert resp.get_json() == {ep.LISTINGS_RESP: [FAKE_LISTING]}
+    assert without_links(resp) == {ep.LISTINGS_RESP: [FAKE_LISTING]}
     mock_near.assert_called_once_with(40.7, -74.0, 5.0)
 
 
@@ -570,7 +577,7 @@ def test_post_listing_db_unavailable(mock_allow, mock_create):
 def test_get_listing(mock_exists, mock_read_one):
     resp = TEST_CLIENT.get(f'{ep.LISTINGS_EP}/L1')
     assert resp.status_code == OK
-    assert resp.get_json() == {ep.LISTING_RESP: FAKE_LISTING}
+    assert without_links(resp) == {ep.LISTING_RESP: FAKE_LISTING}
     mock_exists.assert_called_once_with('L1')
     mock_read_one.assert_called_once_with('L1')
 
@@ -780,8 +787,8 @@ def test_put_state_uses_update(mock_allow, mock_exists, mock_update):
     resp = TEST_CLIENT.put(f'{ep.STATES_EP}/AL', headers=STATE_HEADERS,
                            json={'name': 'Updated'})
     assert resp.status_code == OK
-    assert resp.get_json() == {ep.MESSAGE: 'State updated.',
-                               ep.STATE_RESP: mock_update.return_value}
+    assert without_links(resp) == {ep.MESSAGE: 'State updated.',
+                                   ep.STATE_RESP: mock_update.return_value}
     mock_allow.assert_called_once_with('states', 'update', 'ejc369@nyu.edu')
     mock_exists.assert_called_once_with('AL')
     mock_update.assert_called_once_with('AL', name='Updated')
@@ -799,8 +806,8 @@ def test_put_state_partial_and_empty(state_store):
                                    headers=STATE_HEADERS, json=changes)
             assert resp.status_code == OK
             assert resp.get_json()[ep.STATE_RESP] == expected
-            assert TEST_CLIENT.get(f'{ep.STATES_EP}/AL').get_json() == {
-                ep.STATE_RESP: expected}
+            assert without_links(TEST_CLIENT.get(
+                f'{ep.STATES_EP}/AL')) == {ep.STATE_RESP: expected}
 
 
 def test_put_state_invalid_body(state_store):

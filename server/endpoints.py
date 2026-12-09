@@ -12,6 +12,7 @@ import werkzeug.exceptions as wz
 
 from server.permissions import (
     USER_EMAIL_HEADER, acting_user, needs_permission)
+from server import links
 
 import security.security as sec
 import states.query as sqry
@@ -25,6 +26,7 @@ import listings.query as lqry
 
 app = Flask(__name__)
 CORS(app)
+links.init_app(app)
 api = Api(app, title='Oasis API', version='1.0',
           description='US states and cities, with a marketplace of '
                       + 'listings and purchase requests. See docs/api.md.')
