@@ -104,6 +104,24 @@ def test_create_duplicate(temp_city):
                    TEST_CITY[qry.LONGITUDE])
 
 
+def test_create_unknown_state(state_exists):
+    state_exists.return_value = False
+    with pytest.raises(ValueError):
+        qry.create(TEST_CITY[qry.NAME],
+                   TEST_CITY[qry.STATE_CODE],
+                   TEST_CITY[qry.LATITUDE],
+                   TEST_CITY[qry.LONGITUDE])
+    state_exists.assert_called_once_with(TEST_CITY[qry.STATE_CODE])
+
+
+def test_create_state_check_db_down(state_exists):
+    state_exists.return_value = None
+    assert qry.create(TEST_CITY[qry.NAME],
+                      TEST_CITY[qry.STATE_CODE],
+                      TEST_CITY[qry.LATITUDE],
+                      TEST_CITY[qry.LONGITUDE]) is None
+
+
 @patch('data.db_connect.is_db_up', return_value=False, autospec=True)
 def test_create_db_down(mock_is_db_up):
     assert qry.create(TEST_CITY[qry.NAME],

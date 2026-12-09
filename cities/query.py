@@ -5,6 +5,7 @@ through data/db_connect.py.
 import data.db_connect as dbc
 from data.db_connect import needs_db
 from common.geo import distance_miles
+import states.query as sqry
 
 CITIES_COLLECT = 'cities'
 
@@ -99,9 +100,15 @@ def create(name: str, state_code: str, latitude: float, longitude: float):
     """
     Add a new city to the database and return it.
     Returns None if the database is down.
-    Raises ValueError for invalid fields or a city that already exists.
+    Raises ValueError for invalid fields, a state that does not exist,
+    or a city that already exists.
     """
     check_valid_city(name, state_code, latitude, longitude)
+    state_found = sqry.exists(state_code)
+    if state_found is None:
+        return None
+    if not state_found:
+        raise ValueError(f'State {state_code} does not exist.')
     already_there = exists(name, state_code)
     if already_there is None:
         return None
