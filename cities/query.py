@@ -2,6 +2,7 @@
 Query functions for the cities collection, stored in MongoDB
 through data/db_connect.py.
 """
+from copy import deepcopy
 import data.db_connect as dbc
 from data.db_connect import needs_db
 from common.geo import distance_miles
@@ -28,6 +29,17 @@ TEST_CITY = {
     LONGITUDE: -74.0,
 }
 
+# Cities are read from MongoDB once, then kept here until a write.
+_cities_cache = None
+
+
+def clear_cache():
+    """
+    Forget the cached cities, so the next read loads them again.
+    """
+    global _cities_cache
+    _cities_cache = None
+
 
 def city_filter(name: str, state_code: str) -> dict:
     """
@@ -42,8 +54,14 @@ def read(state_code: str = None):
     Return a list of all cities, or only the cities in state_code.
     Returns None if the database is down.
     """
-    cities = dbc.read(CITIES_COLLECT)
-    if state_code and cities is not None:
+    global _cities_cache
+    if _cities_cache is None:
+        loaded = dbc.read(CITIES_COLLECT)
+        if loaded is None:
+            return None
+        _cities_cache = loaded
+    cities = deepcopy(_cities_cache)
+    if state_code:
         cities = [city for city in cities if city[STATE_CODE] == state_code]
     return cities
 
@@ -122,6 +140,7 @@ def create(name: str, state_code: str, latitude: float, longitude: float):
     }
     if dbc.create(CITIES_COLLECT, dict(city)) is None:
         return None
+    clear_cache()
     return city
 
 
@@ -142,6 +161,7 @@ def update(name: str, state_code: str, /, **changes):
     check_valid_city(**updated)
     if changes:
         dbc.update(CITIES_COLLECT, city_filter(name, state_code), changes)
+        clear_cache()
     return updated
 
 
@@ -151,7 +171,9 @@ def delete(name: str, state_code: str):
     Delete a city by name and state code.
     Returns True if deleted, False if not found, None if the DB is down.
     """
-    return dbc.delete(CITIES_COLLECT, city_filter(name, state_code)) > 0
+    deleted = dbc.delete(CITIES_COLLECT, city_filter(name, state_code)) > 0
+    clear_cache()
+    return deleted
 
 
 @needs_db

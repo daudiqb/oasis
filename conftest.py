@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 
 import data.db_connect as dbc
+import cities.query as cqry
 import security.security as sec
 import states.query as sqry
 
@@ -14,6 +15,13 @@ def reset_states_cache():
     sqry.clear_cache()
     yield
     sqry.clear_cache()
+
+
+@pytest.fixture(autouse=True)
+def reset_cities_cache():
+    cqry.clear_cache()
+    yield
+    cqry.clear_cache()
 
 
 @pytest.fixture(autouse=True)
