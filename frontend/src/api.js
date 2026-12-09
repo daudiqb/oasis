@@ -83,3 +83,29 @@ export function sendPurchaseRequest(listing, buyerEmail, message) {
     .then(handleResponse)
     .then((body) => body[PURCHASE_REQUEST_KEY]);
 }
+
+const PURCHASE_REQUESTS_KEY = "Purchase requests";
+
+// Requests sent to this seller. The server only returns requests the
+// acting user is a party to, so the header must be the seller.
+export function getIncomingRequests(sellerEmail) {
+  const query = new URLSearchParams({ seller_id: sellerEmail });
+  return fetch(`${API_BASE}/purchase-requests?${query}`, {
+    headers: { [USER_EMAIL_HEADER]: sellerEmail },
+  })
+    .then(handleResponse)
+    .then((body) => body[PURCHASE_REQUESTS_KEY]);
+}
+
+export function updatePurchaseRequest(requestId, status, userEmail) {
+  return fetch(`${API_BASE}/purchase-requests/${encodeURIComponent(requestId)}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      [USER_EMAIL_HEADER]: userEmail,
+    },
+    body: JSON.stringify({ status }),
+  })
+    .then(handleResponse)
+    .then((body) => body[PURCHASE_REQUEST_KEY]);
+}

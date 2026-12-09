@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { getListings, sendPurchaseRequest } from './api'
 import CreateListingForm from './CreateListingForm'
+import SellerRequests from './SellerRequests'
 
 const STATUSES = ['available', 'pending', 'sold']
 const EMAIL_KEY = 'oasis-user-email'
@@ -106,7 +107,8 @@ function ListingCard({ listing, userEmail }) {
         </span>
         <span className="tag">{listing.seller_id}</span>
       </div>
-      <BuyButton listing={listing} userEmail={userEmail} />
+      {/* A new user gets a fresh button, not someone else's 'sent'. */}
+      <BuyButton key={userEmail} listing={listing} userEmail={userEmail} />
     </li>
   )
 }
@@ -120,6 +122,7 @@ function App() {
   const [error, setError] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [userEmail, setUserEmail] = useState(loadEmail)
+  const [view, setView] = useState('browse')
 
   useEffect(() => {
     let active = true
@@ -180,7 +183,41 @@ function App() {
         </button>
       </header>
 
-      {showForm && (
+      <nav className="view-tabs">
+        <button
+          type="button"
+          className={view === 'browse' ? 'tab tab-active' : 'tab'}
+          onClick={() => setView('browse')}
+        >
+          Browse listings
+        </button>
+        <button
+          type="button"
+          className={view === 'requests' ? 'tab tab-active' : 'tab'}
+          onClick={() => setView('requests')}
+        >
+          Requests for my listings
+        </button>
+      </nav>
+
+      {view === 'requests' && (
+        <section className="listings-section">
+          <SellerRequests
+            key={userEmail}
+            userEmail={userEmail}
+            listings={listings}
+            onListingSold={(listingId) =>
+              setListings((prev) =>
+                prev.map((listing) =>
+                  listing.listing_id === listingId ? { ...listing, status: 'sold' } : listing,
+                ),
+              )
+            }
+          />
+        </section>
+      )}
+
+      {view === 'browse' && showForm && (
         <CreateListingForm
           onCreated={(listing) => {
             setListings((prev) => [listing, ...prev])
@@ -189,45 +226,49 @@ function App() {
         />
       )}
 
-      <section className="filters">
-        <input
-          type="search"
-          placeholder="Search listings..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select value={stateCode} onChange={(e) => setStateCode(e.target.value)}>
-          <option value="">All states</option>
-          {stateCodes.map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </section>
+      {view === 'browse' && (
+        <>
+          <section className="filters">
+            <input
+              type="search"
+              placeholder="Search listings..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select value={stateCode} onChange={(e) => setStateCode(e.target.value)}>
+              <option value="">All states</option>
+              {stateCodes.map((code) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </select>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </section>
 
-      <section className="listings-section">
-        {loading && <p className="state-message">Loading listings…</p>}
-        {error && <p className="state-message state-error">Couldn't load listings: {error}</p>}
-        {!loading && !error && visible.length === 0 && (
-          <p className="state-message">No listings match your search.</p>
-        )}
-        {!loading && !error && visible.length > 0 && (
-          <ul className="listings-grid">
-            {visible.map((listing) => (
-              <ListingCard key={listing.listing_id} listing={listing} userEmail={userEmail} />
-            ))}
-          </ul>
-        )}
-      </section>
+          <section className="listings-section">
+            {loading && <p className="state-message">Loading listings…</p>}
+            {error && <p className="state-message state-error">Couldn't load listings: {error}</p>}
+            {!loading && !error && visible.length === 0 && (
+              <p className="state-message">No listings match your search.</p>
+            )}
+            {!loading && !error && visible.length > 0 && (
+              <ul className="listings-grid">
+                {visible.map((listing) => (
+                  <ListingCard key={listing.listing_id} listing={listing} userEmail={userEmail} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
     </>
   )
 }
