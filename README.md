@@ -1,12 +1,18 @@
 # oasis
 
-A geographic database API for US states and cities, with a marketplace where each listing belongs to a city.
+A campus marketplace API built around a geographic database. It stores US
+states and cities, and lets users post **listings** in a city, search them
+(including by distance), and send **purchase requests** that the seller can
+accept or reject. An accepted request marks the listing as sold.
+
+Built for NYU's Software Engineering course. The API reference is in
+[docs/api.md](docs/api.md).
 
 ## Tech stack
-- Python 3.9+
+- Python 3.9+ (CI runs 3.13)
 - API: Flask and flask-restx (Swagger docs)
-- Database: MongoDB
-- Testing: pytest
+- Database: MongoDB, only through `data/db_connect.py`
+- Testing: pytest (with coverage)
 - Lint: flake8
 - Build: make
 - CI/CD: GitHub Actions
@@ -14,14 +20,27 @@ A geographic database API for US states and cities, with a marketplace where eac
 - Frontend: React (in `frontend/`)
 
 ## Project layout
-- `server/` Flask app and endpoints
-- `states/` state data and queries
-- `cities/` city data and queries
-- `data/` MongoDB connection
-- `frontend/` React app
+| Directory | What it holds |
+|-----------|---------------|
+| `server/` | Flask app: endpoints, permissions, HATEOAS links |
+| `states/` | State data, queries and data dictionary |
+| `cities/` | City data, queries, data dictionary and distance search |
+| `listings/` | Marketplace listings: queries and data dictionary |
+| `purchase_requests/` | Purchase requests: queries and data dictionary |
+| `users/` | Users and their hashed auth codes |
+| `security/` | Who may do what (`is_permitted`) |
+| `data/` | MongoDB connection, CSV loader and demo data |
+| `common/` | Shared helpers (geography) |
+| `frontend/` | React app |
+| `docs/` | API reference and setup notes |
 
-### Running the API (Flask)
+Each Python package has the same shape: `query.py` (the logic), `tests/`, and a
+`makefile` that runs its lint and tests.
+
+## Getting started
 ```bash
+git clone https://github.com/daudiqb/oasis.git
+cd oasis
 python3 -m venv venv
 source venv/bin/activate
 export PYTHONPATH="$PWD"
@@ -29,7 +48,25 @@ make dev_env
 make all_tests
 ./local.sh
 ```
-Open http://127.0.0.1:8000/ for the API documentation. Stop the server with Ctrl+C.
+Open http://127.0.0.1:8000/ for the interactive API documentation (Swagger).
+Stop the server with Ctrl+C. Do the `source` and `export` lines again in every
+new terminal.
+
+## Database
+The app uses a local MongoDB by default. To set one up on Windows with WSL, see
+[docs/InstallingMongoDBOnWSL.md](docs/InstallingMongoDBOnWSL.md).
+
+| `CLOUD_MONGO` | Database used |
+|---------------|---------------|
+| unset or `0` | MongoDB on `localhost:27017` |
+| `1` | MongoDB Atlas; also set `MONGO_PASSWD` |
+
+```bash
+export CLOUD_MONGO=1
+export MONGO_PASSWD='<ask a teammate>'
+```
+Never commit a password or key to the repository: pass them as environment
+variables only.
 
 ### Loading local MongoDB
 Start MongoDB locally on `localhost:27017`, activate your virtual environment,
@@ -68,9 +105,50 @@ It inserts 4 listings and 5 purchase requests in different states (pending,
 accepted, rejected, cancelled) and skips any that already exist, so it is safe
 to run again.
 
-### Running the frontend
+## Using the API
+Reading is open. Writing needs your email in the `X-User-Email` header:
+
+```bash
+curl http://127.0.0.1:8000/listings?state=NY
+
+curl -X POST http://127.0.0.1:8000/listings \
+  -H 'Content-Type: application/json' -H 'X-User-Email: you@nyu.edu' \
+  -d '{"title": "Desk lamp", "price": 12.5, "city": "Brooklyn",
+       "state_code": "NY", "seller_id": "you@nyu.edu"}'
+```
+
+- **Permissions:** creating, updating and deleting states, cities and listings
+  is checked by `security.is_permitted`. Purchase requests are private to
+  their buyer and seller.
+- **Links:** responses carry a `_links` object (HATEOAS) pointing to related
+  records and the actions available, so clients can follow links.
+- **Data dictionaries:** `GET /states/fields`, `/cities/fields`,
+  `/listings/fields` and `/purchase-requests/fields` describe each record.
+- **Reference:** every endpoint, its fields and status codes are in
+  [docs/api.md](docs/api.md), checked against the Swagger spec by a test.
+
+## Testing and quality
+```bash
+make all_tests          # lint and test every package, as CI does
+cd server && make tests # one package
+```
+`make tests` runs flake8 first, then pytest with coverage. The server package
+must stay at 100% coverage or its tests fail. Most tests fake the database, but
+some packages (such as `cities`) read a real MongoDB, so start it first (see
+Database above). CI starts a MongoDB container for the same reason.
+
+## Deployment
+Every push to `master` runs `.github/workflows/main.yml`: it installs the
+dependencies, runs `make all_tests` against a MongoDB container, and, if they
+pass, deploys to PythonAnywhere with `deploy.sh` (which runs `rebuild.sh` on
+the server: pull, install, reload). The PythonAnywhere user and password are
+GitHub Actions secrets, never files in the repository.
+
+## Running the frontend
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+The React app talks to the Flask API, so start the API first with
+`./local.sh`.
