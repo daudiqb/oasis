@@ -458,6 +458,46 @@ def test_get_listings_db_unavailable(mock_read):
     assert resp.status_code == SERVICE_UNAVAILABLE
 
 
+@patch('server.endpoints.lqry.read_near', return_value=[FAKE_LISTING],
+       autospec=True)
+def test_get_listings_near(mock_near):
+    resp = TEST_CLIENT.get(f'{ep.LISTINGS_NEAR_EP}?lat=40.7&lng=-74.0'
+                           '&miles=5')
+    assert resp.status_code == OK
+    assert resp.get_json() == {ep.LISTINGS_RESP: [FAKE_LISTING]}
+    mock_near.assert_called_once_with(40.7, -74.0, 5.0)
+
+
+@patch('server.endpoints.lqry.read_near', side_effect=ValueError('bad'),
+       autospec=True)
+def test_get_listings_near_invalid(mock_near):
+    resp = TEST_CLIENT.get(ep.LISTINGS_NEAR_EP)
+    assert resp.status_code == BAD_REQUEST
+    mock_near.assert_called_once_with(None, None, None)
+
+
+@patch('server.endpoints.lqry.read_near', side_effect=ValueError('bad'),
+       autospec=True)
+def test_get_listings_near_not_a_number(mock_near):
+    resp = TEST_CLIENT.get(f'{ep.LISTINGS_NEAR_EP}?lat=abc&lng=-74&miles=5')
+    assert resp.status_code == BAD_REQUEST
+    mock_near.assert_called_once_with(None, -74.0, 5.0)
+
+
+@patch('server.endpoints.lqry.read_near', return_value=None, autospec=True)
+def test_get_listings_near_db_unavailable(mock_near):
+    resp = TEST_CLIENT.get(f'{ep.LISTINGS_NEAR_EP}?lat=40&lng=-74&miles=5')
+    assert resp.status_code == SERVICE_UNAVAILABLE
+
+
+@patch('server.endpoints.lqry.exists', autospec=True)
+@patch('server.endpoints.lqry.read_near', return_value=[], autospec=True)
+def test_near_route_is_not_mistaken_for_a_listing_id(mock_near, mock_exists):
+    resp = TEST_CLIENT.get(f'{ep.LISTINGS_NEAR_EP}?lat=40&lng=-74&miles=5')
+    assert resp.status_code == OK
+    mock_exists.assert_not_called()
+
+
 LISTING_HEADERS = {ep.USER_EMAIL_HEADER: 'ejc369@nyu.edu'}
 NEW_LISTING = {'title': 'Desk Lamp', 'price': 15.5, 'city': 'Brooklyn',
                'state_code': 'NY', 'seller_id': 'seller1',

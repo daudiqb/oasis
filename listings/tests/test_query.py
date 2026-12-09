@@ -6,6 +6,20 @@ import listings.query as qry
 
 VALID = ('Desk Lamp', 15.5, 'Brooklyn', 'NY', 'seller1')
 
+# The cities the fake database knows, with their coordinates:
+CITY_POINTS = {
+    ('Brooklyn', 'NY'): (40.6782, -73.9442),
+    ('Manhattan', 'NY'): (40.7831, -73.9712),
+    ('Jersey City', 'NJ'): (40.7178, -74.0431),
+}
+BROOKLYN = CITY_POINTS[('Brooklyn', 'NY')]
+
+
+def city_record(name, code):
+    lat, lng = CITY_POINTS[(name, code)]
+    return {qry.cqry.NAME: name, qry.cqry.STATE_CODE: code,
+            qry.cqry.LATITUDE: lat, qry.cqry.LONGITUDE: lng}
+
 
 def test_check_valid_listing():
     assert qry.check_valid_listing(*VALID) is True
@@ -52,6 +66,9 @@ def fake_db(monkeypatch):
 
     # Every test city exists unless a test says otherwise.
     monkeypatch.setattr(qry.cqry, 'exists', lambda name, code: True)
+    monkeypatch.setattr(qry.cqry, 'read_one', city_record)
+    monkeypatch.setattr(qry.cqry, 'read',
+                        lambda: [city_record(*key) for key in CITY_POINTS])
     monkeypatch.setattr(qry.dbc, 'read_one', fake_read_one)
     monkeypatch.setattr(qry.dbc, 'delete', fake_delete)
     monkeypatch.setattr(qry.dbc, 'update', fake_update)
@@ -278,6 +295,102 @@ def test_update_city_check_db_down(fake_db, monkeypatch):
     assert qry.update(listing[qry.LISTING_ID], state_code='NJ') is None
 
 
+def test_create_stores_city_location(fake_db):
+    listing = qry.create(*VALID)
+    assert (listing[qry.LATITUDE], listing[qry.LONGITUDE]) == BROOKLYN
+    assert (fake_db[0][qry.LATITUDE], fake_db[0][qry.LONGITUDE]) == BROOKLYN
+
+
+def test_create_city_lookup_db_down(fake_db, monkeypatch):
+    monkeypatch.setattr(qry.cqry, 'read_one', lambda name, code: None)
+    assert qry.create(*VALID) is None
+    assert fake_db == []
+
+
+def test_update_city_moves_location(fake_db):
+    listing = qry.create(*VALID)
+    updated = qry.update(listing[qry.LISTING_ID], city='Jersey City',
+                         state_code='NJ')
+    jersey = CITY_POINTS[('Jersey City', 'NJ')]
+    assert (updated[qry.LATITUDE], updated[qry.LONGITUDE]) == jersey
+    stored = qry.read_one(listing[qry.LISTING_ID])
+    assert (stored[qry.LATITUDE], stored[qry.LONGITUDE]) == jersey
+
+
+def test_update_other_fields_keeps_location(fake_db):
+    listing = qry.create(*VALID)
+    updated = qry.update(listing[qry.LISTING_ID], price=1)
+    assert (updated[qry.LATITUDE], updated[qry.LONGITUDE]) == BROOKLYN
+
+
+def test_update_cannot_set_location(fake_db):
+    listing = qry.create(*VALID)
+    with pytest.raises(ValueError, match='can be updated'):
+        qry.update(listing[qry.LISTING_ID], latitude=0)
+
+
+@pytest.fixture
+def spread_out(fake_db):
+    for title, city, code in (('In Manhattan', 'Manhattan', 'NY'),
+                              ('In Jersey City', 'Jersey City', 'NJ'),
+                              ('In Brooklyn', 'Brooklyn', 'NY')):
+        qry.create(title, 10, city, code, 'seller1')
+    return fake_db
+
+
+def test_read_near_closest_first(spread_out):
+    near = qry.read_near(*BROOKLYN, 100)
+    assert [lst[qry.TITLE] for lst in near] == [
+        'In Brooklyn', 'In Jersey City', 'In Manhattan']
+
+
+def test_read_near_leaves_out_far_listings(spread_out):
+    near = qry.read_near(*BROOKLYN, 1)
+    assert [lst[qry.TITLE] for lst in near] == ['In Brooklyn']
+
+
+def test_read_near_zero_miles_is_the_exact_point(spread_out):
+    assert len(qry.read_near(*BROOKLYN, 0)) == 1
+
+
+def test_read_near_none_in_range(spread_out):
+    assert qry.read_near(34.05, -118.24, 10) == []
+
+
+def test_read_near_uses_the_city_for_old_listings(fake_db):
+    # Listings saved before #104 (or by seed_demo) have no coordinates.
+    fake_db.append({qry.LISTING_ID: 'old', qry.TITLE: 'Old',
+                    qry.CITY: 'Brooklyn', qry.STATE_CODE: 'NY'})
+    near = qry.read_near(*BROOKLYN, 1)
+    assert [lst[qry.LISTING_ID] for lst in near] == ['old']
+
+
+def test_read_near_skips_listings_with_no_known_location(fake_db):
+    fake_db.append({qry.LISTING_ID: 'lost', qry.TITLE: 'Lost',
+                    qry.CITY: 'Atlantis', qry.STATE_CODE: 'NY'})
+    assert qry.read_near(*BROOKLYN, 10000) == []
+
+
+@pytest.mark.parametrize('latitude, longitude, miles', [
+    (91, 0, 1),
+    (0, 181, 1),
+    (None, 0, 1),
+    (0, None, 1),
+    (0, 0, -1),
+    (0, 0, None),
+    (0, 0, '5'),
+    (0, 0, True),
+])
+def test_read_near_invalid(fake_db, latitude, longitude, miles):
+    with pytest.raises(ValueError):
+        qry.read_near(latitude, longitude, miles)
+
+
+def test_read_near_cities_down(fake_db, monkeypatch):
+    monkeypatch.setattr(qry.cqry, 'read', lambda: None)
+    assert qry.read_near(*BROOKLYN, 5) is None
+
+
 @patch('data.db_connect.is_db_up', return_value=False, autospec=True)
 def test_db_down(mock_is_db_up):
     assert qry.create(*VALID) is None
@@ -286,3 +399,4 @@ def test_db_down(mock_is_db_up):
     assert qry.read_one('x') is None
     assert qry.update('x', price=1) is None
     assert qry.delete('x') is None
+    assert qry.read_near(*BROOKLYN, 5) is None

@@ -44,6 +44,18 @@ FIELDS = {
         READ_ONLY: False,
         DESCRIPTION: 'Two-letter code of the state the city is in.',
     },
+    qry.LATITUDE: {
+        DISP_NAME: 'Latitude', TYPE: 'number', REQUIRED: False,
+        READ_ONLY: True,
+        DESCRIPTION: "Copied from the listing's city by the server; used "
+                     'by GET /listings/near.',
+    },
+    qry.LONGITUDE: {
+        DISP_NAME: 'Longitude', TYPE: 'number', REQUIRED: False,
+        READ_ONLY: True,
+        DESCRIPTION: "Copied from the listing's city by the server; used "
+                     'by GET /listings/near.',
+    },
     qry.SELLER_ID: {
         DISP_NAME: 'Seller ID', TYPE: 'string', REQUIRED: True,
         READ_ONLY: False,

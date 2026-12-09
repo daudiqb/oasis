@@ -70,6 +70,7 @@ LISTINGS_EP = '/listings'
 LISTINGS_RESP = 'Listings'
 LISTING_EP = f'{LISTINGS_EP}/<listing_id>'
 LISTING_FIELDS_EP = f'{LISTINGS_EP}/fields'
+LISTINGS_NEAR_EP = f'{LISTINGS_EP}/near'
 LISTING_FIELDS_RESP = 'Fields'
 LISTING_RESP = 'Listing'
 LISTING_CITY_ARG = 'city'
@@ -581,6 +582,35 @@ class ListingFields(Resource):
     def get(self):
         """Return listing field metadata without a database."""
         return {LISTING_FIELDS_RESP: lflds.get_flds()}
+
+
+@listings_ns.route(LISTINGS_NEAR_EP)
+class ListingsNear(Resource):
+    """
+    Endpoint for finding the listings near a point.
+    """
+    @api.doc(params={
+        NEAR_LAT_ARG: 'Latitude of the point, -90 to 90',
+        NEAR_LNG_ARG: 'Longitude of the point, -180 to 180',
+        NEAR_MILES_ARG: 'How far to look, in miles',
+    })
+    @api.response(HTTPStatus.OK.value, 'Success')
+    @api.response(HTTPStatus.BAD_REQUEST.value, 'Missing or invalid values')
+    @api.response(HTTPStatus.SERVICE_UNAVAILABLE.value, 'Service Unavailable')
+    def get(self):
+        """
+        Return the listings within some miles of a point, closest first.
+        """
+        try:
+            listings = lqry.read_near(
+                request.args.get(NEAR_LAT_ARG, type=float),
+                request.args.get(NEAR_LNG_ARG, type=float),
+                request.args.get(NEAR_MILES_ARG, type=float))
+        except ValueError as err:
+            raise wz.BadRequest(str(err))
+        if listings is None:
+            raise wz.ServiceUnavailable('Database may be down.')
+        return {LISTINGS_RESP: listings}
 
 
 LISTING_UPDATE_FLDS = api.model('UpdateListing', {

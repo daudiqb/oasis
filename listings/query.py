@@ -5,6 +5,7 @@ through data/db_connect.py.
 import uuid
 
 import cities.query as cqry
+from common.geo import distance_miles
 import data.db_connect as dbc
 from data.db_connect import needs_db
 
@@ -18,6 +19,9 @@ CITY = 'city'
 STATE_CODE = 'state_code'
 SELLER_ID = 'seller_id'
 STATUS = 'status'
+# Copied from the listing's city when it is saved:
+LATITUDE = 'latitude'
+LONGITUDE = 'longitude'
 
 AVAILABLE = 'available'
 PENDING = 'pending'
@@ -50,17 +54,20 @@ def check_valid_listing(title: str, price: float, city: str,
     return True
 
 
-def _check_city_exists(city: str, state_code: str):
+def _city_location(city: str, state_code: str):
     """
-    Raise ValueError if the city is not in the cities collection.
-    Returns None if the database is down, True otherwise.
+    Return the city's (latitude, longitude), or None if the database is
+    down. Raise ValueError if the city is not in the cities collection.
     """
     found = cqry.exists(city, state_code)
     if found is None:
         return None
     if not found:
         raise ValueError(f'City {city}, {state_code} not found.')
-    return True
+    record = cqry.read_one(city, state_code)
+    if record is None:
+        return None
+    return record[cqry.LATITUDE], record[cqry.LONGITUDE]
 
 
 def _clean(doc: dict) -> dict:
@@ -78,7 +85,8 @@ def create(title: str, price: float, city: str, state_code: str,
     Raises ValueError if any field is invalid or the city does not exist.
     """
     check_valid_listing(title, price, city, state_code, seller_id)
-    if _check_city_exists(city, state_code) is None:
+    location = _city_location(city, state_code)
+    if location is None:
         return None
     listing = {
         LISTING_ID: uuid.uuid4().hex,
@@ -89,6 +97,8 @@ def create(title: str, price: float, city: str, state_code: str,
         STATE_CODE: state_code,
         SELLER_ID: seller_id,
         STATUS: AVAILABLE,
+        LATITUDE: location[0],
+        LONGITUDE: location[1],
     }
     # Mongo adds an _id to what it stores, so store a copy:
     dbc.create(COLLECT, dict(listing))
@@ -155,11 +165,15 @@ def update(listing_id: str, /, **changes):
     if updated[STATUS] not in STATUSES:
         raise ValueError('Status must be one of: '
                          + ', '.join(STATUSES) + '.')
+    to_write = dict(changes)
     if CITY in changes or STATE_CODE in changes:
-        if _check_city_exists(updated[CITY], updated[STATE_CODE]) is None:
+        location = _city_location(updated[CITY], updated[STATE_CODE])
+        if location is None:
             return None
-    if changes:
-        dbc.update(COLLECT, {LISTING_ID: listing_id}, dict(changes))
+        to_write[LATITUDE], to_write[LONGITUDE] = location
+        updated.update(to_write)
+    if to_write:
+        dbc.update(COLLECT, {LISTING_ID: listing_id}, to_write)
     return updated
 
 
@@ -170,3 +184,43 @@ def delete(listing_id: str):
     was no such listing, or None if the database is down.
     """
     return bool(dbc.delete(COLLECT, {LISTING_ID: listing_id}))
+
+
+def _point(listing: dict, city_points: dict):
+    """
+    Return a listing's (latitude, longitude). Listings saved before they
+    had coordinates use their city's; None if neither is known.
+    """
+    if listing.get(LATITUDE) is not None \
+            and listing.get(LONGITUDE) is not None:
+        return listing[LATITUDE], listing[LONGITUDE]
+    return city_points.get((listing.get(CITY), listing.get(STATE_CODE)))
+
+
+def read_near(latitude: float, longitude: float, miles: float):
+    """
+    Return the listings within `miles` of a point, closest first.
+    Returns None if the database is down.
+    Raises ValueError for a bad point or a negative distance.
+    """
+    cqry.check_valid_point(latitude, longitude)
+    if isinstance(miles, bool) or not isinstance(miles, (int, float)) \
+            or miles < 0:
+        raise ValueError('Miles must be a number, 0 or more.')
+    listings = read()
+    cities = cqry.read()
+    if listings is None or cities is None:
+        return None
+    city_points = {(city[cqry.NAME], city[cqry.STATE_CODE]):
+                   (city[cqry.LATITUDE], city[cqry.LONGITUDE])
+                   for city in cities}
+    nearby = []
+    for listing in listings:
+        point = _point(listing, city_points)
+        if point is None:
+            continue
+        away = distance_miles(latitude, longitude, *point)
+        if away <= miles:
+            nearby.append((away, listing))
+    nearby.sort(key=lambda pair: pair[0])
+    return [listing for away, listing in nearby]

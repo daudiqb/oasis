@@ -78,6 +78,7 @@ the request itself: `buyer_id` and `seller_id` are the users' emails.
 | GET | /listings | List listings, with filters | No |
 | POST | /listings | Create a listing | Yes |
 | GET | /listings/fields | Describe the listing fields | No |
+| GET | /listings/near | Listings within some miles of a point | No |
 | GET | /listings/{listing_id} | Get one listing | No |
 | PATCH | /listings/{listing_id} | Edit a listing or change its status | Yes |
 | DELETE | /listings/{listing_id} | Delete a listing | Yes |
@@ -200,7 +201,8 @@ Codes: 200 deleted; 401 no header; 403 not permitted; 404 no such city;
 
 A listing has `listing_id`, `title`, `description`, `price`, `city`,
 `state_code`, `seller_id` and `status`, which is `available`, `pending` or
-`sold`. The city must exist.
+`sold`. The city must exist. The server also stores `latitude` and
+`longitude`, copied from the city whenever the city is set or changed.
 
 ### `GET /listings`
 
@@ -223,6 +225,13 @@ The data dictionary for a listing: for each field its display name, type,
 whether it is required, whether the server sets it (`read_only`), its default,
 the allowed values for `status`, and a description. Works without the
 database. Returns `{"Fields": {...}}`. Codes: 200.
+
+### `GET /listings/near`
+
+Query: `lat` (-90 to 90), `lng` (-180 to 180) and `miles` (0 or more), all
+required. Returns `{"Listings": [listing, ...]}` for the listings within
+`miles` of the point, closest first. A listing saved without coordinates uses
+its city's. Codes: 200; 400 missing or invalid values; 503 database down.
 
 ### `GET /listings/{listing_id}`
 
