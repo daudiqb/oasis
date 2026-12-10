@@ -128,3 +128,63 @@ def test_is_db_up_when_db_down(mock_connect):
     mock_connect.return_value.admin.command.side_effect = \
         ServerSelectionTimeoutError('no server')
     assert dbc.is_db_up() is False
+
+
+TEMP_COLLECT = 'test_db_connect_temp'
+KEY = 'code'
+RECORDS = [{KEY: 'AA', 'name': 'First'}, {KEY: 'BB', 'name': 'Second'}]
+MISSING_KEY = 'ZZ'
+
+
+@pytest.fixture
+def temp_collection():
+    """
+    Put a few records in a scratch collection, then remove them.
+    """
+    for rec in RECORDS:
+        dbc.create(TEMP_COLLECT, dict(rec))
+    yield TEMP_COLLECT
+    for rec in RECORDS:
+        dbc.delete(TEMP_COLLECT, {KEY: rec[KEY]})
+
+
+def test_read_dict(temp_collection):
+    recs = dbc.read_dict(temp_collection, KEY)
+    for rec in RECORDS:
+        assert recs[rec[KEY]] == rec
+
+
+def test_fetch_all_as_dict(temp_collection):
+    recs = dbc.fetch_all_as_dict(KEY, temp_collection)
+    for rec in RECORDS:
+        assert recs[rec[KEY]] == rec
+
+
+def test_read_can_keep_ids_as_strings(temp_collection):
+    recs = dbc.read(temp_collection, no_id=False)
+    assert recs
+    for rec in recs:
+        assert isinstance(rec[dbc.MONGO_ID], str)
+
+
+def test_read_one(temp_collection):
+    first = RECORDS[0]
+    found = dbc.read_one(temp_collection, {KEY: first[KEY]})
+    assert found[KEY] == first[KEY]
+    assert isinstance(found[dbc.MONGO_ID], str)
+
+
+def test_read_one_missing(temp_collection):
+    assert dbc.read_one(temp_collection, {KEY: MISSING_KEY}) is None
+
+
+def test_convert_mongo_id_without_id():
+    doc = dict(RECORDS[0])
+    dbc.convert_mongo_id(doc)
+    assert doc == RECORDS[0]
+
+
+def test_connect_db_reuses_client(monkeypatch):
+    existing = object()
+    monkeypatch.setattr(dbc, 'client', existing)
+    assert dbc.connect_db() is existing
