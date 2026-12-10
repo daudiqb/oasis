@@ -103,9 +103,15 @@ After `make load_db`, add sample listings and purchase requests for a demo:
 make seed_demo
 ```
 
-It inserts 4 listings and 5 purchase requests in different states (pending,
-accepted, rejected, cancelled) and skips any that already exist, so it is safe
-to run again.
+It creates 3 demo users (`alice@example.com`, `bob@example.com`,
+`carol@example.com`), 4 listings and 5 purchase requests in different states
+(pending, accepted, rejected, cancelled), and skips any that already exist, so
+it is safe to run again.
+
+Each new user gets a random auth code, printed once when the script runs
+(only its hash is stored, and nothing is written to the repository). Save it
+to log in as that user. A lost code can be replaced with `new_auth_code`
+from `users.query`.
 
 ## Using the API
 Reading is open. Writing needs your email in the `X-User-Email` header:
