@@ -135,17 +135,17 @@ def test_who_can_change_a_status(db, who, status, allowed):
     assert db['update'].called == allowed
 
 
-def test_buyer_cannot_mark_a_listing_sold(db):
+def test_buyer_cannot_change_a_listing(db):
     TEST_CLIENT.patch(f'{URL}/abc', json={'status': 'accepted'},
                       headers=BUYER)
     db['listing_update'].assert_not_called()
 
 
-def test_seller_accepting_marks_the_listing_sold(db):
+def test_seller_accepting_puts_the_listing_on_hold(db):
     resp = TEST_CLIENT.patch(f'{URL}/abc', json={'status': 'accepted'},
                              headers=SELLER)
     assert resp.status_code == OK
-    db['listing_update'].assert_called_once_with('L1', status='sold')
+    db['listing_update'].assert_called_once_with('L1', status='pending')
 
 
 def test_bad_status_from_a_party_is_a_400(db):

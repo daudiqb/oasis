@@ -982,12 +982,12 @@ def test_post_purchase_request_listing_db_unavailable(mock_listing_exists):
        return_value={**FAKE_PR, 'status': 'accepted'}, autospec=True)
 @patch('server.endpoints.prqry.read_one', return_value=FAKE_PR, autospec=True)
 @patch('server.endpoints.prqry.exists', return_value=True, autospec=True)
-def test_accepting_marks_listing_sold(mock_exists, mock_read_one, mock_update,
-                                      mock_listing_update):
+def test_accepting_puts_listing_on_hold(mock_exists, mock_read_one,
+                                        mock_update, mock_listing_update):
     resp = TEST_CLIENT.patch(f'{ep.PURCHASE_REQUESTS_EP}/abc',
                              json={'status': 'accepted'}, headers=AS_SELLER)
     assert resp.status_code == OK
-    mock_listing_update.assert_called_once_with('L1', status='sold')
+    mock_listing_update.assert_called_once_with('L1', status='pending')
 
 
 @patch('server.endpoints.lqry.update', autospec=True)

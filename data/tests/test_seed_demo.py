@@ -42,7 +42,7 @@ def test_demo_requests_match_their_listings():
         assert req[prqry.BUYER_ID] != req[prqry.SELLER_ID]
         assert req[prqry.STATUS] in (prqry.PENDING,) + prqry.NEW_STATUSES
         if req[prqry.STATUS] == prqry.ACCEPTED:
-            assert listing[lqry.STATUS] == lqry.SOLD
+            assert listing[lqry.STATUS] == lqry.PENDING
 
 
 def test_demo_ids_are_unique():

@@ -3,7 +3,7 @@
 A campus marketplace API built around a geographic database. It stores US
 states and cities, and lets users post **listings** in a city, search them
 (including by distance), and send **purchase requests** that the seller can
-accept or reject. An accepted request marks the listing as sold.
+accept or reject. An accepted request puts the listing on hold (`pending`).
 
 Built for NYU's Software Engineering course. The API reference is in
 [docs/api.md](docs/api.md).

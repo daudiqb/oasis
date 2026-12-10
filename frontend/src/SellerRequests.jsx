@@ -18,8 +18,8 @@ function RequestRow({ request, listing, userEmail, onUpdated }) {
   }
 
   const pending = request.status === 'pending'
-  // Once one buyer is accepted the item is gone, so only rejecting is left.
-  const canAccept = pending && listing?.status !== 'sold'
+  // Once one buyer is accepted the item is on hold, so only rejecting is left.
+  const canAccept = pending && !['pending', 'sold'].includes(listing?.status)
 
   return (
     <li className="request-row">

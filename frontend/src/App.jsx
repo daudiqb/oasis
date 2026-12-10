@@ -209,7 +209,7 @@ function App() {
             onListingSold={(listingId) =>
               setListings((prev) =>
                 prev.map((listing) =>
-                  listing.listing_id === listingId ? { ...listing, status: 'sold' } : listing,
+                  listing.listing_id === listingId ? { ...listing, status: 'pending' } : listing,
                 ),
               )
             }

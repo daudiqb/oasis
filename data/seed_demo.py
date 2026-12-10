@@ -36,7 +36,7 @@ def _request(num, listing, buyer_id, message, status):
 LAMP = _listing(1, 'Desk lamp', 15.0, 'Brooklyn', 'NY', 'alice',
                 lqry.AVAILABLE)
 BIKE = _listing(2, 'Used bike', 120.0, 'Manhattan', 'NY', 'bob',
-                lqry.SOLD)
+                lqry.PENDING)
 BOOKS = _listing(3, 'Textbook bundle', 40.0, 'Jersey City', 'NJ', 'carol',
                  lqry.AVAILABLE)
 CHAIR = _listing(4, 'Office chair', 55.0, 'Brooklyn', 'NY', 'alice',

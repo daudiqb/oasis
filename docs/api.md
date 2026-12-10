@@ -346,8 +346,10 @@ Codes: 200; 401 no header; 403 you are neither the buyer nor the seller;
 
 Needs `X-User-Email`. Body: `status`, one of `accepted`, `rejected` or
 `cancelled`. Only the seller can accept or reject; only the buyer can cancel.
-Only a pending request can be changed. Accepting a request also marks its
-listing `sold`. Returns 200 with `Message` and `Purchase request`.
+Only a pending request can be changed. Accepting a request also puts its
+listing on hold (`pending`); the seller marks it `sold` later with
+`PATCH /listings/{listing_id}`. Returns 200 with `Message` and
+`Purchase request`.
 
 Codes: 200 updated; 400 invalid status or the request is no longer pending;
 401 no header; 403 you are not a party to it, or not the right party for that
