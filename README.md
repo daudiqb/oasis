@@ -138,11 +138,27 @@ some packages (such as `cities`) read a real MongoDB, so start it first (see
 Database above). CI starts a MongoDB container for the same reason.
 
 ## Deployment
-Every push to `master` runs `.github/workflows/main.yml`: it installs the
-dependencies, runs `make all_tests` against a MongoDB container, and, if they
-pass, deploys to PythonAnywhere with `deploy.sh` (which runs `rebuild.sh` on
-the server: pull, install, reload). The PythonAnywhere user and password are
-GitHub Actions secrets, never files in the repository.
+
+The Flask API runs on PythonAnywhere. Open the
+[live Oasis API](https://sriebum.pythonanywhere.com/) for interactive Swagger
+documentation.
+
+A push to `master` or a manual run on `master` triggers deployment after
+`make all_tests` passes against a MongoDB container. Pull requests run the same
+checks. In [the GitHub Actions workflow](.github/workflows/main.yml),
+`deploy.sh` connects to PythonAnywhere over SSH and runs `rebuild.sh`, which
+fast-forwards the server checkout to `origin/master`, installs Python
+dependencies in the server virtual environment, and reloads the web app.
+The workflow uses the `PA_USER` Actions variable and the `PA_SSH_PASSWORD`
+Actions secret.
+
+After deployment, check that Swagger loads and that the API responds:
+
+```bash
+curl --fail --silent --show-error https://sriebum.pythonanywhere.com/hello
+```
+
+The expected response is `{"hello": "world"}`.
 
 ## Running the frontend
 ```bash
