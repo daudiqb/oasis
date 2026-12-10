@@ -4,6 +4,7 @@ We may be required to use a new database at any point.
 """
 import os
 from functools import wraps
+from urllib.parse import quote_plus
 
 import certifi
 import pymongo as pm
@@ -13,11 +14,11 @@ CLOUD = "1"
 
 SE_DB = 'seDB'
 
-# Our team's MongoDB Atlas cluster.
+# MongoDB Atlas. Which cluster and account to use comes from the environment
+# (MONGO_HOST, MONGO_USER, MONGO_PASSWD), so none of it is kept in the code.
 CLOUD_PROTOCOL = 'mongodb+srv://'
-CLOUD_USER = 'mi2426_db_user'
-CLOUD_URL = 'oasis.90vfzer.mongodb.net/'
-CLOUD_PARAMS = '?retryWrites=true&w=majority&appName=oasis'
+CLOUD_PARAMS = '?retryWrites=true&w=majority'
+CLOUD_SETTINGS = ('MONGO_HOST', 'MONGO_USER', 'MONGO_PASSWD')
 
 client = None
 
@@ -36,14 +37,20 @@ def connect_db():
     if client is None:  # not connected yet!
         print('Setting client because it is None.')
         if os.environ.get('CLOUD_MONGO', LOCAL) == CLOUD:
-            password = os.environ.get('MONGO_PASSWD')
-            if not password:
-                raise ValueError('You must set your password '
-                                 + 'to use Mongo in the cloud.')
+            host, user, password = (os.environ.get(name)
+                                    for name in CLOUD_SETTINGS)
+            missing = [name for name, val
+                       in zip(CLOUD_SETTINGS, (host, user, password))
+                       if not val]
+            if missing:
+                raise ValueError('To use Mongo in the cloud, set these '
+                                 + 'environment variables: '
+                                 + ', '.join(missing))
             print('Connecting to Mongo in the cloud.')
-            client = pm.MongoClient(f'{CLOUD_PROTOCOL}{CLOUD_USER}:{password}'
-                                    + f'@{CLOUD_URL}{CLOUD_PARAMS}',
-                                    tlsCAFile=certifi.where())
+            client = pm.MongoClient(
+                f'{CLOUD_PROTOCOL}{quote_plus(user)}:{quote_plus(password)}'
+                + f'@{host.strip("/")}/{CLOUD_PARAMS}',
+                tlsCAFile=certifi.where())
         else:
             print("Connecting to Mongo locally.")
             client = pm.MongoClient()

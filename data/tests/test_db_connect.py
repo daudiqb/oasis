@@ -75,22 +75,46 @@ def test_connect_db_local(mock_client, no_client, monkeypatch):
 @patch('data.db_connect.pm.MongoClient', autospec=True)
 def test_connect_db_cloud(mock_client, no_client, monkeypatch):
     monkeypatch.setenv('CLOUD_MONGO', dbc.CLOUD)
+    monkeypatch.setenv('MONGO_HOST', 'cluster.example.net')
+    monkeypatch.setenv('MONGO_USER', 'some-user')
     monkeypatch.setenv('MONGO_PASSWD', 'test-password')
     dbc.connect_db()
     uri = mock_client.call_args.args[0]
     assert uri.startswith(dbc.CLOUD_PROTOCOL)
-    assert f'{dbc.CLOUD_USER}:test-password@{dbc.CLOUD_URL}' in uri
+    assert 'some-user:test-password@cluster.example.net/?' in uri
     assert mock_client.call_args.kwargs['tlsCAFile'] == certifi.where()
 
 
 @patch('data.db_connect.pm.MongoClient', autospec=True)
-def test_connect_db_cloud_needs_password(mock_client, no_client,
-                                         monkeypatch):
+def test_connect_db_cloud_escapes_special_characters(mock_client, no_client,
+                                                     monkeypatch):
     monkeypatch.setenv('CLOUD_MONGO', dbc.CLOUD)
-    monkeypatch.delenv('MONGO_PASSWD', raising=False)
-    with pytest.raises(ValueError):
+    monkeypatch.setenv('MONGO_HOST', 'cluster.example.net/')
+    monkeypatch.setenv('MONGO_USER', 'me@school')
+    monkeypatch.setenv('MONGO_PASSWD', 'p@ss:w/rd')
+    dbc.connect_db()
+    uri = mock_client.call_args.args[0]
+    assert 'me%40school:p%40ss%3Aw%2Frd@cluster.example.net/?' in uri
+
+
+@pytest.mark.parametrize('missing', dbc.CLOUD_SETTINGS)
+@patch('data.db_connect.pm.MongoClient', autospec=True)
+def test_connect_db_cloud_needs_every_setting(mock_client, missing,
+                                              no_client, monkeypatch):
+    monkeypatch.setenv('CLOUD_MONGO', dbc.CLOUD)
+    for name in dbc.CLOUD_SETTINGS:
+        monkeypatch.setenv(name, 'value')
+    monkeypatch.delenv(missing)
+    with pytest.raises(ValueError, match=missing):
         dbc.connect_db()
     mock_client.assert_not_called()
+
+
+def test_no_cluster_or_account_is_kept_in_the_code():
+    assert not hasattr(dbc, 'CLOUD_USER')
+    assert not hasattr(dbc, 'CLOUD_URL')
+    source = open(dbc.__file__).read()
+    assert 'mongodb.net' not in source
 
 
 @patch('data.db_connect.connect_db', autospec=True)

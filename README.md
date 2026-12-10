@@ -59,14 +59,16 @@ The app uses a local MongoDB by default. To set one up on Windows with WSL, see
 | `CLOUD_MONGO` | Database used |
 |---------------|---------------|
 | unset or `0` | MongoDB on `localhost:27017` |
-| `1` | MongoDB Atlas; also set `MONGO_PASSWD` |
+| `1` | MongoDB Atlas; also set `MONGO_HOST`, `MONGO_USER`, `MONGO_PASSWD` |
 
 ```bash
 export CLOUD_MONGO=1
+export MONGO_HOST='<cluster address, ask a teammate>'
+export MONGO_USER='<database user>'
 export MONGO_PASSWD='<ask a teammate>'
 ```
-Never commit a password or key to the repository: pass them as environment
-variables only.
+The cluster address, user and password all come from the environment, so
+none of them are in the code. Never commit them to the repository.
 
 ### Loading local MongoDB
 Start MongoDB locally on `localhost:27017`, activate your virtual environment,
