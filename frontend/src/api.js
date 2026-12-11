@@ -109,3 +109,10 @@ export function updatePurchaseRequest(requestId, status, userEmail) {
     .then(handleResponse)
     .then((body) => body[PURCHASE_REQUEST_KEY]);
 }
+
+export function getListingsNear(lat, lng, miles) {
+  const query = new URLSearchParams({ lat, lng, miles });
+  return fetch(`${API_BASE}/listings/near?${query}`)
+    .then(handleResponse)
+    .then((body) => body[LISTINGS_KEY]);
+}

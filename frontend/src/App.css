@@ -362,3 +362,36 @@
   background: rgba(107, 114, 128, 0.15);
   color: #4b5563;
 }
+
+.near-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 0 16px;
+}
+
+.near-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+.near-controls select {
+  font: inherit;
+  font-size: 15px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.near-summary {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: var(--text);
+}

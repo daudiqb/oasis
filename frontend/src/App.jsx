@@ -3,6 +3,7 @@ import './App.css'
 import { getListings, sendPurchaseRequest } from './api'
 import CreateListingForm from './CreateListingForm'
 import SellerRequests from './SellerRequests'
+import NearMe from './NearMe'
 
 const STATUSES = ['available', 'pending', 'sold']
 const EMAIL_KEY = 'oasis-user-email'
@@ -198,7 +199,24 @@ function App() {
         >
           Requests for my listings
         </button>
+        <button
+          type="button"
+          className={view === 'near' ? 'tab tab-active' : 'tab'}
+          onClick={() => setView('near')}
+        >
+          Near me
+        </button>
       </nav>
+
+      {view === 'near' && (
+        <section className="listings-section">
+          <NearMe
+            renderListing={(listing) => (
+              <ListingCard key={listing.listing_id} listing={listing} userEmail={userEmail} />
+            )}
+          />
+        </section>
+      )}
 
       {view === 'requests' && (
         <section className="listings-section">
